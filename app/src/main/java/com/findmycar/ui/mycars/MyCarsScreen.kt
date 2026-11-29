@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -155,7 +159,8 @@ fun MyCarsContent(
             text = "Mis coches aparcados",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() }
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -180,7 +185,11 @@ fun MyCarsContent(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        modifier = Modifier.semantics {
+                            contentDescription = "Cargando vehículos aparcados"
+                        }
+                    )
                 }
             }
 
@@ -245,7 +254,9 @@ fun ParkedCarCard(
         ) {
             // Fila superior: Nombre del coche y chip de estado relativo
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -288,7 +299,13 @@ fun ParkedCarCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Información de fecha y hora exacta
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val formattedDate = DateTimeUtils.formatDateTime(car.timestamp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Aparcado el $formattedDate"
+                }
+            ) {
                 Icon(
                     imageVector = Icons.Default.AccessTime,
                     contentDescription = null,
@@ -297,7 +314,7 @@ fun ParkedCarCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = DateTimeUtils.formatDateTime(car.timestamp),
+                    text = formattedDate,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -306,7 +323,14 @@ fun ParkedCarCard(
             Spacer(modifier = Modifier.height(6.dp))
 
             // Información de coordenadas GPS
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val latFormatted = "%.5f".format(car.latitude)
+            val lngFormatted = "%.5f".format(car.longitude)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Ubicación GPS: latitud $latFormatted, longitud $lngFormatted"
+                }
+            ) {
                 Icon(
                     imageVector = Icons.Default.LocationOn,
                     contentDescription = null,
@@ -315,7 +339,7 @@ fun ParkedCarCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Lat: ${"%.5f".format(car.latitude)}, Lng: ${"%.5f".format(car.longitude)}",
+                    text = "Lat: $latFormatted, Lng: $lngFormatted",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -341,7 +365,11 @@ fun ParkedCarCard(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "Notas: ${car.notes}"
+                        }
                 ) {
                     Row(
                         modifier = Modifier.padding(10.dp),
@@ -377,7 +405,12 @@ fun ParkedCarCard(
             ) {
                 Button(
                     onClick = onNavigateClick,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .semantics {
+                            contentDescription = "Cómo llegar al coche ${car.carName}"
+                        },
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(
@@ -391,6 +424,11 @@ fun ParkedCarCard(
 
                 OutlinedButton(
                     onClick = onDeleteClick,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics {
+                            contentDescription = "Liberar plaza del coche ${car.carName}"
+                        },
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(
@@ -402,7 +440,10 @@ fun ParkedCarCard(
                     Text(text = "Liberar")
                 }
 
-                FilledTonalIconButton(onClick = onShareClick) {
+                FilledTonalIconButton(
+                    onClick = onShareClick,
+                    modifier = Modifier.size(48.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = "Compartir ubicación de ${car.carName}"
@@ -440,7 +481,8 @@ fun EmptyParkedCarsView(
             text = "Sin coches aparcados",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() }
         )
 
         Spacer(modifier = Modifier.height(8.dp))
