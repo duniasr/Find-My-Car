@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
@@ -134,8 +136,19 @@ fun ParkCarScreen(
                 OutlinedTextField(
                     value = uiState.carName,
                     onValueChange = { viewModel.updateCarName(it) },
-                    label = { Text("Nombre o matrícula del coche") },
-                    placeholder = { Text("Ej: Seat Ibiza / 1234 ABC") },
+                    label = { Text("Matrícula del coche") },
+                    placeholder = { Text("Ej: 1234BCD o GC1234BC") },
+                    isError = uiState.licensePlateError != null,
+                    supportingText = {
+                        Text(
+                            text = uiState.licensePlateError
+                                ?: "Formatos válidos: 1234BCD o GC1234BC (no se admiten vocales ni la letra 'Ñ')"
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrectEnabled = false
+                    ),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -307,7 +320,7 @@ fun ParkCarScreen(
 
         Button(
             onClick = { viewModel.saveParkedCar() },
-            enabled = uiState.carName.isNotBlank() && uiState.latitude != null && uiState.longitude != null && !uiState.isSaving,
+            enabled = uiState.isLicensePlateValid && uiState.latitude != null && uiState.longitude != null && !uiState.isSaving,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
