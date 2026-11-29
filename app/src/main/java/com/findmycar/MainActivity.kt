@@ -7,6 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.LocalParking
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -19,9 +23,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -57,8 +61,8 @@ fun FindMyCarApp() {
                     NavigationBarItem(
                         icon = {
                             Icon(
-                                painterResource(destination.icon),
-                                contentDescription = destination.label
+                                imageVector = destination.icon,
+                                contentDescription = null
                             )
                         },
                         label = { Text(destination.label) },
@@ -105,11 +109,11 @@ fun FindMyCarApp() {
 
 enum class AppDestinations(
     val label: String,
-    val icon: Int,
+    val icon: ImageVector,
 ) {
-    MAP("Mapa", R.drawable.ic_home),
-    PARK("Aparcar", R.drawable.ic_form),
-    MY_CARS("Mis plazas", R.drawable.ic_account_box),
+    MAP("Mapa", Icons.Default.Map),
+    PARK("Aparcar", Icons.Default.LocalParking),
+    MY_CARS("Mis plazas", Icons.Default.DirectionsCar),
 }
 
 @Composable
