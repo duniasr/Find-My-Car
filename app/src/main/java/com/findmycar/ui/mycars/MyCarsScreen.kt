@@ -22,11 +22,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,7 @@ import com.findmycar.ui.components.StatusCardComponent
 import com.findmycar.ui.theme.FindMyCarTheme
 import com.findmycar.utils.DateTimeUtils
 import com.findmycar.utils.NavigationUtils
+import com.findmycar.utils.ShareUtils
 
 /**
  * Pantalla principal de la Funcionalidad 3: Estado de vehículos aparcados y regreso.
@@ -88,6 +91,15 @@ fun MyCarsScreen(
         onDeleteCarClick = { car ->
             viewModel.onDeleteCarRequested(car)
         },
+        onShareCar = { car ->
+            ShareUtils.shareParkedCarLocation(
+                context = context,
+                carName = car.carName,
+                latitude = car.latitude,
+                longitude = car.longitude,
+                notes = car.notes
+            )
+        },
         modifier = modifier
     )
 
@@ -109,6 +121,7 @@ fun MyCarsContent(
     uiState: MyCarsUiState,
     onNavigateToCar: (ParkedCarEntity) -> Unit,
     onDeleteCarClick: (ParkedCarEntity) -> Unit,
+    onShareCar: (ParkedCarEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -172,7 +185,8 @@ fun MyCarsContent(
                         ParkedCarCard(
                             car = car,
                             onNavigateClick = { onNavigateToCar(car) },
-                            onDeleteClick = { onDeleteCarClick(car) }
+                            onDeleteClick = { onDeleteCarClick(car) },
+                            onShareClick = { onShareCar(car) }
                         )
                     }
                     item {
@@ -192,6 +206,7 @@ fun ParkedCarCard(
     car: ParkedCarEntity,
     onNavigateClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onShareClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -365,6 +380,13 @@ fun ParkedCarCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(text = "Liberar")
                 }
+
+                FilledTonalIconButton(onClick = onShareClick) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Compartir ubicación de ${car.carName}"
+                    )
+                }
             }
         }
     }
@@ -448,7 +470,8 @@ private fun MyCarsScreenEmptyPreview() {
         MyCarsContent(
             uiState = MyCarsUiState(isLoading = false, parkedCars = emptyList()),
             onNavigateToCar = {},
-            onDeleteCarClick = {}
+            onDeleteCarClick = {},
+            onShareCar = {}
         )
     }
 }
@@ -480,7 +503,8 @@ private fun MyCarsScreenWithDataPreview() {
         MyCarsContent(
             uiState = MyCarsUiState(isLoading = false, parkedCars = sampleCars),
             onNavigateToCar = {},
-            onDeleteCarClick = {}
+            onDeleteCarClick = {},
+            onShareCar = {}
         )
     }
 }
