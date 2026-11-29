@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,7 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -111,7 +115,8 @@ fun ParkCarScreen(
             text = "Registrar aparcamiento",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() }
         )
 
         Card(
@@ -147,7 +152,8 @@ fun ParkCarScreen(
                     },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Characters,
-                        autoCorrectEnabled = false
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Next
                     ),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -323,7 +329,8 @@ fun ParkCarScreen(
             enabled = uiState.isLicensePlateValid && uiState.latitude != null && uiState.longitude != null && !uiState.isSaving,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .heightIn(min = 50.dp),
+            shape = RoundedCornerShape(10.dp)
         ) {
             if (uiState.isSaving) {
                 CircularProgressIndicator(
@@ -332,7 +339,7 @@ fun ParkCarScreen(
                 )
             } else {
                 Text(
-                    text = "GUARDAR APARCAMIENTO",
+                    text = "Guardar aparcamiento",
                     fontWeight = FontWeight.Bold
                 )
             }
