@@ -81,14 +81,41 @@ class MyCarsViewModel(
                 _uiState.update {
                     it.copy(
                         carToDelete = null,
-                        userMessage = "Plaza de \"${car.carName}\" liberada correctamente"
+                        lastDeletedCar = car,
+                        userMessage = "Plaza de \"${car.carName}\" liberada"
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         carToDelete = null,
+                        lastDeletedCar = null,
                         userMessage = "No se pudo liberar la plaza. Inténtalo de nuevo."
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Restaura el último coche liberado cuando el usuario pulsa "Deshacer" en el Snackbar.
+     */
+    fun onUndoDeleteCar() {
+        val carToRestore = _uiState.value.lastDeletedCar ?: return
+        viewModelScope.launch {
+            try {
+                repository.restoreParkedCar(carToRestore)
+                _uiState.update {
+                    it.copy(
+                        lastDeletedCar = null,
+                        userMessage = "Plaza de \"${carToRestore.carName}\" restaurada"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        lastDeletedCar = null,
+                        userMessage = "No se pudo restaurar la plaza"
                     )
                 }
             }
@@ -99,7 +126,7 @@ class MyCarsViewModel(
      * Limpia el mensaje informativo tras haber sido procesado o mostrado al usuario.
      */
     fun onUserMessageShown() {
-        _uiState.update { it.copy(userMessage = null) }
+        _uiState.update { it.copy(userMessage = null, lastDeletedCar = null) }
     }
 
     companion object {
