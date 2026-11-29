@@ -1,11 +1,11 @@
 package com.findmycar.ui.mycars
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +33,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,39 +75,54 @@ fun MyCarsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    // Feedback al usuario (mensajes informativos como plaza liberada)
+    // Retroalimentación informativa accesible con opción de "Deshacer" (Reglas 3 y 6 de Shneiderman)
     LaunchedEffect(uiState.userMessage) {
-        uiState.userMessage?.let { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        val message = uiState.userMessage ?: return@LaunchedEffect
+        val canUndo = uiState.lastDeletedCar != null
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = if (canUndo) "Deshacer" else null,
+            duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed && canUndo) {
+            viewModel.onUndoDeleteCar()
+        } else {
             viewModel.onUserMessageShown()
         }
     }
 
-    MyCarsContent(
-        uiState = uiState,
-        onNavigateToCar = { car ->
-            NavigationUtils.navigateToCoordinates(
-                context = context,
-                latitude = car.latitude,
-                longitude = car.longitude,
-                label = car.carName
-            )
-        },
-        onDeleteCarClick = { car ->
-            viewModel.onDeleteCarRequested(car)
-        },
-        onShareCar = { car ->
-            ShareUtils.shareParkedCarLocation(
-                context = context,
-                carName = car.carName,
-                latitude = car.latitude,
-                longitude = car.longitude,
-                notes = car.notes
-            )
-        },
-        modifier = modifier
-    )
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        contentWindowInsets = WindowInsets(0)
+    ) { innerPadding ->
+        MyCarsContent(
+            uiState = uiState,
+            onNavigateToCar = { car ->
+                NavigationUtils.navigateToCoordinates(
+                    context = context,
+                    latitude = car.latitude,
+                    longitude = car.longitude,
+                    label = car.carName
+                )
+            },
+            onDeleteCarClick = { car ->
+                viewModel.onDeleteCarRequested(car)
+            },
+            onShareCar = { car ->
+                ShareUtils.shareParkedCarLocation(
+                    context = context,
+                    carName = car.carName,
+                    latitude = car.latitude,
+                    longitude = car.longitude,
+                    notes = car.notes
+                )
+            },
+            modifier = Modifier.padding(innerPadding)
+        )
+    }
 
     // Diálogo de confirmación para liberar la plaza
     uiState.carToDelete?.let { car ->

@@ -25,4 +25,11 @@ class ParkCarRepository(private val parkedCarDao: ParkedCarDao) {
     suspend fun deleteParkedCar(id: Int) {
         parkedCarDao.deleteParkedCar(id)
     }
+
+    /**
+     * Restaura un vehículo aparcado previamente eliminado (por ejemplo, al pulsar "Deshacer").
+     */
+    suspend fun restoreParkedCar(parkedCar: ParkedCarEntity) {
+        parkedCarDao.insertParkedCar(parkedCar)
+    }
 }
