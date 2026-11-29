@@ -94,7 +94,7 @@ enum class AppDestinations(
 ) {
     MAP("Mapa", R.drawable.ic_home),
     PARK("Aparcar", R.drawable.ic_favorite),
-    MY_CARS("Mis coches", R.drawable.ic_account_box),
+    MY_CARS("Mis plazas", R.drawable.ic_account_box),
 }
 
 @Composable
