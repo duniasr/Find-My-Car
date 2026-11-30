@@ -17,8 +17,10 @@ data class ParkCarUiState(
     val carName: String = "",
     val isLicensePlateValid: Boolean = false,
     val licensePlateError: String? = null,
+    val recentPlates: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val isFetchingLocation: Boolean = false,
     val photoUri: String? = null,
     val notes: String = "",
     val isSaving: Boolean = false,
@@ -29,6 +31,26 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
 
     private val _uiState = MutableStateFlow(ParkCarUiState())
     val uiState: StateFlow<ParkCarUiState> = _uiState.asStateFlow()
+
+    init {
+        observeRecentPlates()
+    }
+
+    /**
+     * Carga las matrículas recientes para ofrecer atajos rápidos al usuario (Reglas 2 y 8).
+     */
+    private fun observeRecentPlates() {
+        viewModelScope.launch {
+            repository.getAllParkedCars().collect { cars ->
+                val plates = cars
+                    .map { LicensePlateValidator.normalize(it.carName) }
+                    .filter { LicensePlateValidator.isValid(it) }
+                    .distinct()
+                    .take(5)
+                _uiState.update { it.copy(recentPlates = plates) }
+            }
+        }
+    }
 
     fun updateCarName(name: String) {
         val normalized = LicensePlateValidator.normalize(name)
@@ -47,8 +69,18 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         }
     }
 
+    fun setFetchingLocation(fetching: Boolean) {
+        _uiState.update { it.copy(isFetchingLocation = fetching) }
+    }
+
     fun updateLocation(lat: Double, lng: Double) {
-        _uiState.update { it.copy(latitude = lat, longitude = lng) }
+        _uiState.update {
+            it.copy(
+                latitude = lat,
+                longitude = lng,
+                isFetchingLocation = false
+            )
+        }
     }
 
     fun updatePhotoUri(uri: String?) {
