@@ -125,7 +125,7 @@ fun ParkCarScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Información del Vehículo",
+                        text = "Información del vehículo",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -134,8 +134,8 @@ fun ParkCarScreen(
                 OutlinedTextField(
                     value = uiState.carName,
                     onValueChange = { viewModel.updateCarName(it) },
-                    label = { Text("Nombre o matrícula del coche") },
-                    placeholder = { Text("Ej: Seat Ibiza / 1234 ABC") },
+                    label = { Text("Matrícula del vehículo") },
+                    placeholder = { Text("Ej: 1234 ABC") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
