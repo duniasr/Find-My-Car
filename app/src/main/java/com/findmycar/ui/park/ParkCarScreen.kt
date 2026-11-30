@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -87,20 +85,6 @@ fun ParkCarScreen(
         }
     }
 
-    val fetchLocation: () -> Unit = {
-        viewModel.setFetchingLocation(true)
-        LocationUtils.getCurrentLocation(
-            context = context,
-            onLocationReceived = { location ->
-                viewModel.updateLocation(location.latitude, location.longitude)
-            },
-            onError = {
-                viewModel.setFetchingLocation(false)
-                Toast.makeText(context, "No se pudo obtener la ubicación", Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
-
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -108,7 +92,15 @@ fun ParkCarScreen(
         val coarseLocationGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] ?: false
 
         if (fineLocationGranted || coarseLocationGranted) {
-            fetchLocation()
+            LocationUtils.getCurrentLocation(
+                context = context,
+                onLocationReceived = { location ->
+                    viewModel.updateLocation(location.latitude, location.longitude)
+                },
+                onError = {
+                    Toast.makeText(context, "No se pudo obtener la ubicación", Toast.LENGTH_SHORT).show()
+                }
+            )
         } else {
             Toast.makeText(context, "Se requieren permisos de ubicación", Toast.LENGTH_SHORT).show()
         }
@@ -187,27 +179,6 @@ fun ParkCarScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                if (uiState.recentPlates.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Matrículas recientes:",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(uiState.recentPlates) { plate ->
-                            FilterChip(
-                                selected = uiState.carName == plate,
-                                onClick = { viewModel.updateCarName(plate) },
-                                label = { Text(plate) }
-                            )
-                        }
-                    }
-                }
             }
         }
 
@@ -231,28 +202,18 @@ fun ParkCarScreen(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
 
-                when {
-                    uiState.isFetchingLocation -> {
-                        Text(
-                            text = "Obteniendo coordenadas GPS...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    uiState.latitude != null && uiState.longitude != null -> {
-                        Text(
-                            text = "Latitud: ${"%.6f".format(uiState.latitude)}\nLongitud: ${"%.6f".format(uiState.longitude)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    else -> {
-                        Text(
-                            text = "Pulsa el botón para registrar tu ubicación GPS",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                if (uiState.latitude != null && uiState.longitude != null) {
+                    Text(
+                        text = "Latitud: ${"%.6f".format(uiState.latitude)}\nLongitud: ${"%.6f".format(uiState.longitude)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(
+                        text = "Ubicación aún no obtenida",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -268,7 +229,15 @@ fun ParkCarScreen(
                         ) == PackageManager.PERMISSION_GRANTED
 
                         if (hasFineLocation || hasCoarseLocation) {
-                            fetchLocation()
+                            LocationUtils.getCurrentLocation(
+                                context = context,
+                                onLocationReceived = { location ->
+                                    viewModel.updateLocation(location.latitude, location.longitude)
+                                },
+                                onError = {
+                                    Toast.makeText(context, "Error al obtener ubicación", Toast.LENGTH_SHORT).show()
+                                }
+                            )
                         } else {
                             permissionLauncher.launch(
                                 arrayOf(
@@ -278,23 +247,11 @@ fun ParkCarScreen(
                             )
                         }
                     },
-                    enabled = !uiState.isFetchingLocation,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (uiState.isFetchingLocation) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Obteniendo ubicación...")
-                    } else {
-                        Icon(Icons.Default.LocationOn, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Obtener ubicación actual")
-                    }
+                    Icon(Icons.Default.LocationOn, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Obtener ubicación actual")
                 }
             }
         }
