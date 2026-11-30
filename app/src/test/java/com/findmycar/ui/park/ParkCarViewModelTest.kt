@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -39,15 +40,31 @@ class ParkCarViewModelTest {
         assertNull(state.longitude)
         assertNull(state.photoUri)
         assertEquals("", state.notes)
+        assertFalse(state.hasParkingMeter)
+        assertEquals(60, state.parkingDurationMinutes)
+        assertEquals(15, state.advanceNoticeMinutes)
         assertFalse(state.isSaving)
         assertFalse(state.saveSuccess)
     }
 
     @Test
     fun updateCarName_updatesStateCorrectly() {
-        viewModel.updateCarName("Seat Ibiza 1234 ABC")
+        viewModel.updateCarName("1234BCD")
 
-        assertEquals("Seat Ibiza 1234 ABC", viewModel.uiState.value.carName)
+        assertEquals("1234BCD", viewModel.uiState.value.carName)
+        assertTrue(viewModel.uiState.value.isLicensePlateValid)
+    }
+
+    @Test
+    fun updateParkingMeter_updatesStateCorrectly() {
+        viewModel.updateHasParkingMeter(true)
+        viewModel.updateParkingDurationMinutes(120)
+        viewModel.updateAdvanceNoticeMinutes(10)
+
+        val state = viewModel.uiState.value
+        assertTrue(state.hasParkingMeter)
+        assertEquals(120, state.parkingDurationMinutes)
+        assertEquals(10, state.advanceNoticeMinutes)
     }
 
     @Test
@@ -98,7 +115,7 @@ class ParkCarViewModelTest {
 
     @Test
     fun saveParkedCar_withValidData_persistsCarAndUpdatesStateToSuccess() = runTest {
-        val carName = "Volkswagen Golf"
+        val carName = "1234BCD"
         val lat = 40.416775
         val lng = -3.703790
         val photoUri = "content://com.findmycar.fileprovider/pictures/car_preview.jpg"
@@ -118,6 +135,7 @@ class ParkCarViewModelTest {
         assertEquals(lng, saved.longitude, 0.0001)
         assertEquals(photoUri, saved.photoUri)
         assertEquals(notes, saved.notes)
+        assertNull(saved.parkingMeterExpiryTimestamp)
 
         val state = viewModel.uiState.value
         assertTrue(state.saveSuccess)
@@ -128,8 +146,42 @@ class ParkCarViewModelTest {
     }
 
     @Test
+    fun saveParkedCar_withParkingMeter_invokesCallbackAndPersistsTimestamps() = runTest {
+        val carName = "GC1234BC"
+        val lat = 28.1234
+        val lng = -15.4321
+
+        viewModel.updateCarName(carName)
+        viewModel.updateLocation(lat, lng)
+        viewModel.updateHasParkingMeter(true)
+        viewModel.updateParkingDurationMinutes(90)
+        viewModel.updateAdvanceNoticeMinutes(10)
+
+        var callbackFired = false
+        var savedCarId = 0L
+        var savedExpiry: Long? = null
+        var savedAdvance = 0
+
+        viewModel.saveParkedCar { id, _, expiry, advance ->
+            callbackFired = true
+            savedCarId = id
+            savedExpiry = expiry
+            savedAdvance = advance
+        }
+
+        assertTrue(callbackFired)
+        assertEquals(1L, savedCarId)
+        assertEquals(10, savedAdvance)
+        assertNotNull(savedExpiry)
+
+        val saved = fakeDao.savedCars.first()
+        assertEquals(90, saved.parkingMeterDurationMinutes)
+        assertEquals(savedExpiry, saved.parkingMeterExpiryTimestamp)
+    }
+
+    @Test
     fun resetSaveSuccess_resetsFlagToFalse() = runTest {
-        viewModel.updateCarName("Renault Clio")
+        viewModel.updateCarName("1234BCD")
         viewModel.updateLocation(40.416775, -3.703790)
         viewModel.saveParkedCar()
 

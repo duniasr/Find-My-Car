@@ -62,4 +62,23 @@ class ParkCarRepositoryTest {
         val list = repository.getAllParkedCars().first()
         assertEquals(0, list.size)
     }
+
+    @Test
+    fun saveParkedCar_withParkingMeter_persistsMeterInfoAndReturnsId() = runTest {
+        val expiry = System.currentTimeMillis() + 3600_000L
+        val id = repository.saveParkedCar(
+            carName = "1234BCD",
+            latitude = 40.4168,
+            longitude = -3.7038,
+            photoUri = null,
+            notes = "Zona azul",
+            parkingMeterDurationMinutes = 60,
+            parkingMeterExpiryTimestamp = expiry
+        )
+
+        assertEquals(1L, id)
+        val car = fakeDao.savedCars.first()
+        assertEquals(60, car.parkingMeterDurationMinutes)
+        assertEquals(expiry, car.parkingMeterExpiryTimestamp)
+    }
 }

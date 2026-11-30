@@ -10,10 +10,11 @@ class FakeParkedCarDao : ParkedCarDao {
     private val _carsFlow = MutableStateFlow<List<ParkedCarEntity>>(emptyList())
     private var nextId = 1
 
-    override suspend fun insertParkedCar(parkedCar: ParkedCarEntity) {
+    override suspend fun insertParkedCar(parkedCar: ParkedCarEntity): Long {
         val carWithId = if (parkedCar.id == 0) parkedCar.copy(id = nextId++) else parkedCar
         savedCars.add(carWithId)
         _carsFlow.value = savedCars.toList()
+        return carWithId.id.toLong()
     }
 
     override fun getAllParkedCars(): Flow<List<ParkedCarEntity>> {

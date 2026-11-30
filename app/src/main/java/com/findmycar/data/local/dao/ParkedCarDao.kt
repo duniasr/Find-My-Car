@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ParkedCarDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertParkedCar(parkedCar: ParkedCarEntity)
+    suspend fun insertParkedCar(parkedCar: ParkedCarEntity): Long
 
     @Query("SELECT * FROM parked_cars ORDER BY timestamp DESC")
     fun getAllParkedCars(): Flow<List<ParkedCarEntity>>
