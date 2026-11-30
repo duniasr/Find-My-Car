@@ -1,0 +1,160 @@
+\chapter{Arquitectura de la aplicación}
+\label{cap:arquitectura}
+
+Una arquitectura bien estructurada es fundamental para desarrollar una aplicación mantenible, modular y fácil de probar. Para \textbf{Find My Car} seleccionamos una arquitectura que separa con claridad la interfaz de usuario, la lógica de negocio y el acceso a los datos, permitiéndonos trabajar en equipo de forma ordenada.
+
+\section{Justificación del patrón arquitectónico: MVVM}
+Adoptamos el patrón de arquitectura \textbf{MVVM} (\textit{Model-View-ViewModel}), recomendado por Google en su guía oficial de arquitectura de Android~\cite{android-arch}, combinándolo con la separación por capas de \textit{Clean Architecture}.
+
+Las razones principales de esta elección son:
+\begin{enumerate}
+    \item \textbf{Separación entre interfaz y lógica:} La interfaz construida con Jetpack Compose es declarativa y reactiva; se limita a renderizar el estado y capturar las acciones del usuario. La lógica de negocio, validaciones y acceso a la base de datos quedan aisladas en los ViewModels y repositorios.
+    \item \textbf{Supervivencia a cambios de configuración:} Los objetos \texttt{ViewModel} conservan su estado en memoria cuando la actividad se recrea (por ejemplo, al rotar la pantalla o cambiar de tema claro a oscuro), evitando consultas redundantes a la base de datos o al GPS.
+    \item \textbf{Facilidad para realizar pruebas unitarias:} Al desacoplar la lógica de las clases propias de Android (como \texttt{Activity} o \texttt{Context}), es posible escribir pruebas unitarias que se ejecutan directamente en la máquina virtual Java (JVM) de desarrollo de forma rápida.
+\end{enumerate}
+
+\section{Flujo Unidireccional de Datos (UDF)}
+La comunicación entre la interfaz de usuario y la lógica de la aplicación se organiza mediante el patrón de **Flujo Unidireccional de Datos** (\textit{Unidirectional Data Flow - UDF}):
+\begin{itemize}
+    \item \textbf{Eventos hacia arriba (\textit{Events Up}):} La vista de Compose no modifica directamente las variables ni escribe en la base de datos. Ante cualquier interacción (escritura en el buscador, guardado o borrado), la vista notifica al \texttt{ViewModel} invocando una de sus funciones (como \texttt{onSearchQueryChange}, \texttt{saveParkedCar} o \texttt{onDeleteCarRequested}).
+    \item \textbf{Estado hacia abajo (\textit{State Down}):} El \texttt{ViewModel} procesa la acción mediante el repositorio, actualiza su estado mutable interno (\texttt{MutableStateFlow}) y expone hacia la vista un estado inmutable (\texttt{StateFlow}). La vista se suscribe de forma reactiva con \texttt{collectAsState()}, provocando que Compose redibuje únicamente aquellos componentes que dependan de los datos modificados.
+\end{itemize}
+
+\section{Capas del sistema y responsabilidades}
+El código se organiza en tres capas principales:
+
+\subsection{Capa de Presentación (UI Layer)}
+Ubicada en el paquete \texttt{com.findmycar.ui}, contiene los componentes visuales y la gestión del estado inmediato de la pantalla:
+\begin{itemize}
+    \item \textbf{Vistas Componibles:} \texttt{MapScreen}, \texttt{ParkCarScreen}, \texttt{MyCarsScreen} y sus componentes modulares (\texttt{SearchBarComponent}, \texttt{StatusCardComponent}).
+    \item \textbf{Modelos de Vista (ViewModels):}
+    \begin{itemize}
+        \item \texttt{MapViewModel}: Mantiene el estado del mapa (\texttt{MapUiState}), gestiona las coordenadas GPS obtenidas y filtra los parkings y coches en tiempo real según la búsqueda introducida.
+        \item \texttt{ParkCarViewModel}: Controla el formulario de alta (\texttt{ParkCarUiState}), coordina la validación de matrícula, la asignación de coordenadas y la inserción en base de datos.
+        \item \texttt{MyCarsViewModel}: Gestiona la lista de coches guardados (\texttt{MyCarsUiState}), el borrado de plazas y la opción de recuperación mediante la acción de «Deshacer».
+    \end{itemize}
+    \item \textbf{Estados de pantalla inmutables (UiStates):} Clases de datos Kotlin (\texttt{data class}) que agrupan todas las variables necesarias para renderizar la pantalla en cada instante, asegurando la consistencia del estado.
+\end{itemize}
+
+\subsection{Capa de Dominio y Lógica de Negocio (Domain Layer)}
+Ubicada en el paquete \texttt{com.findmycar.utils}, agrupa las reglas de negocio independientes de la vista y adaptadores de hardware:
+\begin{itemize}
+    \item \texttt{LicensePlateValidator}: Función pura que normaliza y comprueba la validez de matrículas según el estándar oficial de la DGT española.
+    \item \texttt{DateTimeUtils}: Lógica de cálculo y formateo del tiempo relativo transcurrido desde la hora de aparcamiento hasta el momento actual.
+    \item \texttt{NavigationUtils} y \texttt{ShareUtils}: Componentes encargados de construir los intents para abrir Google Maps en modo peatonal y compartir los datos mediante el menú estándar del sistema.
+    \item \texttt{LocationUtils} e \texttt{ImageUtils}: Adaptadores para interactuar con el cliente de localización GPS (\texttt{FusedLocationProviderClient}) y el proveedor seguro de archivos (\texttt{FileProvider}) para la cámara.
+\end{itemize}
+
+\subsection{Capa de Datos (Data Layer)}
+Ubicada en el paquete \texttt{com.findmycar.data}, gestiona la persistencia de la información:
+\begin{itemize}
+    \item \textbf{Repositorios:}
+    \begin{itemize}
+        \item \texttt{ParkCarRepository}: Intermedia entre los ViewModels y la base de datos Room, proporcionando métodos para guardar, listar y eliminar vehículos mediante flujos observables (\texttt{Flow\textless List\textless ParkedCarEntity\textgreater\textgreater}).
+        \item \texttt{ParkingRepository}: Proporciona la lista de puntos de interés de zonas de aparcamiento para su visualización en el mapa.
+    \end{itemize}
+    \item \textbf{Persistencia con Room:}
+    \begin{itemize}
+        \item \texttt{AppDatabase}: Clase que inicializa la base de datos SQLite mediante el patrón \textit{Singleton} con doble comprobación sincronizada.
+        \item \texttt{ParkedCarDao}: Interfaz con las operaciones SQL (\texttt{@Query}, \texttt{@Insert}, \texttt{@Delete}).
+        \item \texttt{ParkedCarEntity}: Entidad que define la estructura de la tabla relacional \texttt{parked\_cars}.
+    \end{itemize}
+\end{itemize}
+
+\section{Inyección de dependencias mediante el patrón Factory}
+Para desacoplar la creación de dependencias sin necesidad de añadir librerías adicionales como Hilt o Dagger, empleamos el sistema nativo de factorías de Android Jetpack (\texttt{ViewModelProvider.Factory}):
+\begin{lstlisting}[language=Kotlin]
+companion object {
+    fun provideFactory(context: Context): ViewModelProvider.Factory =
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val db = AppDatabase.getInstance(context)
+                val repository = ParkCarRepository(db.parkedCarDao())
+                return ParkCarViewModel(repository) as T
+            }
+        }
+}
+\end{lstlisting}
+Esta solución mantiene los constructores de los ViewModels limpios y permite inyectar repositorios de prueba (\texttt{FakeParkedCarDao}) en los tests unitarios sin depender de la base de datos real del dispositivo.
+
+\section{Diagrama de componentes y arquitectura}
+En la figura~\ref{fig:arquitectura-diag} se presenta un resumen de la comunicación entre las capas de la aplicación.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=1.1cm and 1.5cm,
+    font=\sffamily\small,
+    layer/.style={draw, rounded corners=6pt, line width=1pt, align=center, inner sep=8pt},
+    uilayer/.style={layer, fill=blue!10, draw=blue!60, text width=12cm},
+    vmlayer/.style={layer, fill=orange!10, draw=orange!60, text width=12cm},
+    domainlayer/.style={layer, fill=green!10, draw=green!60, text width=12cm},
+    datalayer/.style={layer, fill=purple!10, draw=purple!60, text width=12cm},
+    arrow/.style={-{Stealth[length=2.5mm]}, line width=1.2pt},
+    doublearrow/.style={{Stealth[length=2.5mm]}-{Stealth[length=2.5mm]}, line width=1.2pt}
+]
+
+% Nodos de Capas
+\node[uilayer, text width=13cm, align=center] (ui_layer) {
+    \textbf{\large CAPA DE PRESENTACIÓN (Jetpack Compose UI)}\\[0.15cm]
+    {\small
+    \texttt{MainActivity} $\bullet$ \texttt{MapScreen} $\bullet$
+    \texttt{ParkCarScreen} $\bullet$ \texttt{MyCarsScreen}
+    }\\[0.1cm]
+    \textit{Componentes reusables: \texttt{SearchBarComponent}, \texttt{StatusCardComponent}}
+};
+
+\node[vmlayer, below=of ui_layer, text width=13cm, align=center] (vm_layer) {
+    \textbf{\large CAPA DE MODELOS DE VISTA (ViewModels \& StateFlow)}\\[0.15cm]
+    {\small
+    \texttt{MapViewModel} $\bullet$
+    \texttt{ParkCarViewModel} $\bullet$
+    \texttt{MyCarsViewModel}
+    }\\[0.1cm]
+    \textit{Estados inmutables UDF: \texttt{MapUiState}, \texttt{ParkCarUiState}, \texttt{MyCarsUiState}}
+};
+
+\node[domainlayer, below=of vm_layer, text width=13cm, align=center] (domain_layer) {
+    \textbf{\large CAPA DE DOMINIO Y LÓGICA DE NEGOCIO (Utils \& Domain)}\\[0.15cm]
+    {\small
+    \texttt{LicensePlateValidator} $\bullet$
+    \texttt{DateTimeUtils} $\bullet$
+    \texttt{NavigationUtils}
+    }\\[0.1cm]
+    \textit{Manejo de hardware: \texttt{LocationUtils} (GPS) $\bullet$ \texttt{ImageUtils} (FileProvider)}
+};
+
+\node[datalayer, below=of domain_layer, text width=13cm, align=center] (data_layer) {
+    \textbf{\large CAPA DE DATOS Y PERSISTENCIA (Data Layer \& Room)}\\[0.15cm]
+    {\small
+    \texttt{ParkCarRepository} $\bullet$ \texttt{ParkingRepository}
+    }\\[0.1cm]
+    $\downarrow$\\[0.1cm]
+    {\small
+    \texttt{ParkedCarDao} $\bullet$ \texttt{AppDatabase (Room SQLite: find\_my\_car\_db)}
+    }\\[0.1cm]
+    \textit{Entidad: \texttt{ParkedCarEntity}}
+};
+
+% Conexiones y Flechas
+\draw[doublearrow, draw=blue!80] (ui_layer.south) -- (vm_layer.north)
+    node[midway, right=3mm, align=left] {
+        \footnotesize \textbf{Events Up} (Acciones del usuario)\\
+        \footnotesize \textbf{State Down} (\texttt{StateFlow})
+    };
+
+\draw[doublearrow, draw=orange!80] (vm_layer.south) -- (domain_layer.north)
+    node[midway, right=3mm, align=left] {
+        \footnotesize Validación de reglas y cálculo de tiempos
+    };
+
+\draw[doublearrow, draw=green!80] (domain_layer.south) -- (data_layer.north)
+    node[midway, right=3mm, align=left] {
+        \footnotesize Corrutinas IO y flujos reactivos (\texttt{Flow})
+    };
+
+\end{tikzpicture}
+\caption{Diagrama de componentes y arquitectura por capas de Find My Car.}
+\label{fig:arquitectura-diag}
+\end{figure}

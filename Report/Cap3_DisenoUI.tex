@@ -1,0 +1,68 @@
+\chapter{Diseño de la interfaz y experiencia de usuario}
+\label{cap:diseno-ui}
+
+Al diseñar la interfaz de \textbf{Find My Car} priorizamos la simplicidad y la rapidez de uso, pensando en un escenario habitual donde el usuario aparca con prisa y necesita registrar su posición en pocos pasos. Para ello seguimos las directrices de diseño de \textbf{Material Design 3} (\textit{Material You}) de Android.
+
+\section{Estructura de navegación}
+La aplicación se organiza en tres pantallas principales conectadas de forma permanente mediante una barra de navegación inferior (\texttt{NavigationBar}):
+\begin{enumerate}
+    \item \textbf{Pantalla de Mapa (\texttt{MapScreen}):} Permite visualizar la posición actual del usuario, consultar parkings públicos de la zona y localizar los vehículos aparcados sobre el mapa.
+    \item \textbf{Pantalla de Registro (\texttt{ParkCarScreen}):} Formulario optimizado para dar de alta un nuevo aparcamiento con sus datos de localización, notas y fotografía.
+    \item \textbf{Pantalla de Mis Plazas (\texttt{MyCarsScreen}):} Listado de vehículos registrados donde se puede consultar el tiempo transcurrido, ver la foto y acceder a las opciones de navegación, compartición y borrado.
+\end{enumerate}
+
+La navegación entre pantallas se controla mediante una variable de estado observable (\texttt{currentDestination}) almacenada con \texttt{rememberSaveable}. De este modo, la pestaña activa se conserva ante cambios de configuración, como la rotación de la pantalla o cambios de tema en el sistema operativo.
+
+\section{Descripción de las pantallas}
+
+\subsection{Pantalla de Mapa (\texttt{MapScreen})}
+Esta vista muestra el mapa interactivo de Google Maps ocupando todo el espacio disponible:
+\begin{itemize}
+    \item \textbf{Buscador superior (\texttt{SearchBarComponent}):} Campo de texto flotante con bordes redondeados que permite buscar zonas o parkings por nombre (por ejemplo, «San Telmo» o «Campus») y filtra los marcadores del mapa en tiempo real.
+    \item \textbf{Botón flotante de localización (FAB):} Situado en la esquina inferior derecha con dimensiones cómodas para el pulgar ($56 \times 56$\,dp). Si no se han otorgado permisos de GPS, los solicita al usuario; si ya están concedidos, centra suavemente la cámara del mapa en la posición actual con un nivel de zoom urbano adecuado.
+    \item \textbf{Marcadores diferenciados:} Los parkings públicos se representan con marcadores en color cian/azul, mientras que los vehículos del usuario se muestran en color rojo para distinguirlos rápidamente.
+\end{itemize}
+
+\subsection{Pantalla de Registro (\texttt{ParkCarScreen})}
+El formulario de registro está estructurado en una columna con desplazamiento vertical (\texttt{verticalScroll}), dividido en tres bloques principales:
+\begin{enumerate}
+    \item \textbf{Datos del vehículo:} Campo de texto delineado (\texttt{OutlinedTextField}) para introducir la matrícula con capitalización automática a mayúsculas. Si el formato no coincide con las normas de la DGT, el campo muestra un estado de error en color rojo y un mensaje de ayuda explicativo.
+    \item \textbf{Ubicación y notas:} Muestra las coordenadas de latitud y longitud obtenidas, junto a un botón para refrescar la posición GPS. Incluye además un campo de texto para notas adicionales (como «Planta -2, pilar 14»).
+    \item \textbf{Fotografía de la plaza:} Botón con el icono de cámara que permite capturar una foto del aparcamiento. Una vez tomada, se muestra una vista previa con esquinas redondeadas mediante la librería \texttt{Coil}.
+    \item \textbf{Botón de confirmación:} Botón principal que persiste el registro en la base de datos y muestra un indicador de carga (\texttt{CircularProgressIndicator}) durante el proceso.
+\end{enumerate}
+
+\subsection{Pantalla de Mis Plazas (\texttt{MyCarsScreen})}
+Muestra el estado de los vehículos actualmente estacionados:
+\begin{itemize}
+    \item \textbf{Estado vacío (\textit{Empty State}):} Cuando no hay ningún coche registrado, se muestra una ilustración y un mensaje informativo («No tienes ningún coche aparcado actualmente») orientando al usuario a la pantalla de registro.
+    \item \textbf{Tarjetas de vehículo (\texttt{StatusCardComponent}):} Cada coche se presenta en una tarjeta elevada que contiene:
+    \begin{itemize}
+        \item La matrícula en tipografía destacada y una etiqueta de estado («Aparcado»).
+        \item La fotografía en miniatura si fue capturada.
+        \item El tiempo transcurrido desde el momento del estacionamiento, formateado de forma legible mediante \texttt{DateTimeUtils} (ej: «Hace 25 minutos», «Hace 2 horas»).
+        \item Las coordenadas GPS y las notas introducidas por el conductor.
+    \end{itemize}
+    \item \textbf{Acciones directas por tarjeta:}
+    \begin{enumerate}
+        \item \textit{Navegar:} Abre la aplicación de Google Maps en modo peatonal para guiar al usuario hasta su vehículo.
+        \item \textit{Compartir:} Abre el menú estándar de Android para enviar las notas y el enlace de Maps mediante aplicaciones de mensajería.
+        \item \textit{Liberar:} Retira el coche del listado una vez recogido.
+    \end{enumerate}
+\end{itemize}
+
+\section{Decisiones de diseño y usabilidad}
+En el diseño de la interacción aplicamos principios reconocidos de usabilidad, tomando como referencia las directrices de las \textbf{Ocho Reglas de Oro de Shneiderman}:
+\begin{enumerate}
+    \item \textbf{Consistencia (Regla 1):} Empleamos una paleta de colores coherente basada en tonos azules y neutros de Material 3, tipografías uniformes e iconografía estandarizada de Google Material Icons.
+    \item \textbf{Retroalimentación al usuario (Regla 3):} La interfaz informa de lo que ocurre en cada momento: errores de formato en la matrícula, mensajes de éxito al guardar o avisos mientras se busca la señal de satélites GPS.
+    \item \textbf{Reversibilidad de acciones (Regla 6):} Para la eliminación de un vehículo, en lugar de utilizar un cuadro de confirmación modal que interrumpe la navegación, implementamos el patrón de \textbf{acción reversible con Snackbar}: el elemento se retira de la lista pero se ofrece durante unos segundos la opción «Deshacer» para restaurarlo si el toque fue involuntario.
+\end{enumerate}
+
+\section{Accesibilidad}
+Para asegurar que la aplicación pueda utilizarse con comodidad por cualquier persona, se tuvieron en cuenta las siguientes pautas:
+\begin{itemize}
+    \item \textbf{Dimensiones táctiles suficientes:} Todos los botones y componentes interactivos tienen un tamaño mínimo de $48 \times 48$\,dp, facilitando su pulsación con una sola mano.
+    \item \textbf{Contraste visual:} Los textos y fondos cumplen con las relaciones de contraste recomendadas en las pautas WCAG, garantizando una lectura clara incluso en exteriores con luz solar.
+    \item \textbf{Soporte para lectores de pantalla:} Se asignaron descripciones textuales (\texttt{contentDescription}) a los botones e iconos interactivos para que los usuarios de TalkBack puedan identificar la función de cada control.
+\end{itemize}

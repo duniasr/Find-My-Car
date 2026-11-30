@@ -1,0 +1,82 @@
+\chapter{Desarrollo e implementación}
+\label{cap:desarrollo}
+
+En este capítulo se detallan la estructura de paquetes del proyecto, los mecanismos de concurrencia y la integración con las capacidades del dispositivo móvil: geolocalización por GPS, cámara fotográfica y servicios de mapas.
+
+\section{Estructura de paquetes del proyecto}
+El código fuente en Kotlin se organiza bajo el paquete raíz \texttt{com.findmycar}, agrupado por responsabilidades:
+\begin{itemize}
+    \item \texttt{data}: Capa de datos y persistencia.
+    \begin{itemize}
+        \item \texttt{local}: Base de datos Room (\texttt{AppDatabase}), tablas (\texttt{ParkedCarEntity}) y DAO (\texttt{ParkedCarDao}).
+        \item \texttt{model}: Modelos de datos de dominio, como los puntos de interés de parkings (\texttt{ParkingPoi}).
+        \item \texttt{repository}: Repositorios de acceso a datos (\texttt{ParkCarRepository} y \texttt{ParkingRepository}).
+    \end{itemize}
+    \item \texttt{ui}: Componentes de la interfaz de usuario en Compose.
+    \begin{itemize}
+        \item \texttt{components}: Elementos visuales reutilizables (\texttt{SearchBarComponent}, \texttt{StatusCardComponent}).
+        \item \texttt{map}: Pantalla del mapa interactivo (\texttt{MapScreen}) y su modelo de vista (\texttt{MapViewModel}).
+        \item \texttt{park}: Formulario de registro (\texttt{ParkCarScreen}) y modelo de vista (\texttt{ParkCarViewModel}).
+        \item \texttt{mycars}: Panel de vehículos aparcados (\texttt{MyCarsScreen}) y modelo de vista (\texttt{MyCarsViewModel}).
+        \item \texttt{theme}: Definición de estilos, paleta de colores y tipografías según Material Design 3.
+    \end{itemize}
+    \item \texttt{utils}: Clases de utilidad y lógica auxiliar (validador de matrículas, cálculo temporal de estancias, abstracción de intents de navegación, clientes GPS y gestor de ficheros fotográficos).
+\end{itemize}
+
+\section{Concurrencia y programación asíncrona con Corrutinas}
+Para evitar bloqueos en el hilo principal de renderizado, las operaciones costosas (como el acceso a disco o la espera de señal GPS) se gestionan mediante **Corrutinas de Kotlin**:
+\begin{itemize}
+    \item \textbf{Control del ciclo de vida con \texttt{viewModelScope}:} Las corrutinas lanzadas desde los ViewModels están acotadas a su ciclo de vida. Si el ViewModel es destruido, los trabajos activos se cancelan automáticamente, evitando consumos innecesarios de memoria o batería.
+    \item \textbf{Asignación de despachadores (\textit{Dispatchers}):} Las operaciones de base de datos se delegan a \texttt{Dispatchers.IO}, reservando el hilo principal (\texttt{Dispatchers.Main}) exclusivamente para la composición de la interfaz gráfica a 60 fps.
+    \item \textbf{Composición reactiva de flujos:} En la pantalla del mapa, se combinan las emisiones de parkings públicos y vehículos guardados utilizando el operador \texttt{combine}, manteniendo la visualización actualizada en todo momento.
+\end{itemize}
+
+\section{Integración con servicios y hardware del dispositivo}
+
+\subsection{Geolocalización mediante Google Play Services}
+La obtención de la posición geográfica se realiza en \texttt{LocationUtils} mediante \texttt{FusedLocationProviderClient}:
+\begin{lstlisting}[language=Kotlin]
+val priority = Priority.PRIORITY_HIGH_ACCURACY
+fusedLocationClient.getCurrentLocation(priority, cancellationTokenSource.token)
+    .addOnSuccessListener { location ->
+        if (location != null) onLocationReceived(location)
+    }
+\end{lstlisting}
+Antes de solicitar la posición, la aplicación comprueba si los permisos \texttt{ACCESS\_FINE\_LOCATION} o \texttt{ACCESS\_COARSE\_LOCATION} están concedidos. Si no es así, lanza la solicitud mediante el contrato de Compose \texttt{ActivityResultContracts.RequestMultiplePermissions()}.
+
+\subsection{Captura de imágenes y almacenamiento con \texttt{FileProvider}}
+Para cumplir con las políticas de seguridad de las versiones actuales de Android, las aplicaciones no deben compartir rutas de ficheros (\texttt{file://}) directamente con la cámara externa:
+\begin{enumerate}
+    \item Se declara un \texttt{FileProvider} en el manifiesto vinculado al archivo de configuración de rutas \texttt{res/xml/file\_paths.xml}.
+    \item Se crea un archivo temporal en el directorio privado de caché de la aplicación (\texttt{cacheDir/pictures/}) con un nombre basado en la marca de tiempo.
+    \item Se obtiene una URI segura de tipo contenido (\texttt{content://com.findmycar.fileprovider/...}) y se pasa al contrato \texttt{ActivityResultContracts.TakePicture()}.
+    \item Una vez confirmada la fotografía, su URI se almacena en Room y la librería **Coil** se encarga de cargarla eficientemente en memoria con gestión de caché.
+\end{enumerate}
+
+\subsection{Integración con Google Maps y aplicaciones externas}
+Para facilitar el retorno al coche y la comunicación entre usuarios:
+\begin{itemize}
+    \item \textbf{Navegación peatonal:} Se genera un Intent hacia la aplicación de Google Maps en modo a pie (\texttt{google.navigation:q=lat,lng\&mode=w}). Como alternativa, si la app no está presente, se ofrece un Intent genérico (\texttt{geo:}) o la apertura de la ruta en el navegador web.
+    \item \textbf{Compartición de ubicación:} Mediante \texttt{Intent.ACTION\_SEND} se envía un mensaje formateado con las notas del coche y un enlace web de Google Maps compatible con cualquier aplicación de mensajería (WhatsApp, Telegram o correo).
+\end{itemize}
+
+\section{Librerías principales del proyecto}
+En la tabla~\ref{tab:librerias} se resumen las librerías externas incorporadas al proyecto y su función.
+
+\begin{table}[htbp]
+\centering
+\caption{Librerías principales del proyecto}
+\label{tab:librerias}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Librería} & \textbf{Versión} & \textbf{Propósito en la aplicación} \\
+\midrule
+\texttt{androidx.compose.bom} & 2024.09.00 & Gestión coordinada de versiones compatibles de Jetpack Compose. \\
+\texttt{androidx.room:room-ktx} & 2.6.1 & Base de datos local SQLite con soporte para corrutinas y flujos reactivos. \\
+\texttt{maps-compose} & 6.2.1 & Componentes oficiales de Google Maps integrados en Jetpack Compose. \\
+\texttt{play-services-location} & 21.3.0 & Proveedor de geolocalización GPS con alta precisión. \\
+\texttt{coil-compose} & 2.6.0 & Carga asíncrona y visualización eficiente de fotografías en Compose. \\
+\texttt{kotlinx-coroutines-test} & 1.8.1 & Utilidades de control de hilos para pruebas unitarias. \\
+\bottomrule
+\end{tabularx}
+\end{table}

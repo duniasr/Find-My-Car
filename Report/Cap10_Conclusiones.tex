@@ -1,0 +1,34 @@
+\chapter{Conclusiones y trabajo futuro}
+\label{cap:conclusiones}
+
+\section{Cumplimiento de objetivos}
+El desarrollo de \textbf{Find My Car} concluye de forma satisfactoria, habiendo alcanzado los objetivos establecidos al inicio del proyecto:
+\begin{enumerate}
+    \item \textbf{Aplicación funcional completa:} Se ofrece un recorrido completo de usuario que cubre el registro del vehículo mediante GPS y cámara, la consulta en mapa con filtrado de parkings y el retorno peatonal asistido con Google Maps.
+    \item \textbf{Arquitectura y calidad técnica:} Se aplicó el patrón MVVM junto a Jetpack Compose y Room de forma modular, manteniendo la lógica separada de la vista y asegurando una ejecución fluida mediante corrutinas de Kotlin.
+    \item \textbf{Estabilidad y pruebas:} Se verificó el comportamiento de la aplicación ante distintas situaciones de uso, asegurando que responde correctamente ante la pérdida de señal GPS o la introducción de datos no válidos.
+\end{enumerate}
+
+\section{Dificultades encontradas y aprendizajes}
+A lo largo de las distintas etapas del proyecto afrontamos varios retos técnicos propios del desarrollo móvil:
+\begin{itemize}
+    \item \textbf{Gestión de ficheros seguros con FileProvider:} Adaptar la captura fotográfica a los requisitos de seguridad de las versiones actuales de Android requirió comprender el uso de proveedores de contenido y URIs temporales en lugar de rutas de archivo directas.
+    \item \textbf{Transición al paradigma declarativo de Compose:} El paso desde el modelo tradicional de vistas en XML a Jetpack Compose requirió asimilar adecuadamente el ciclo de recomposición y la propagación de estados mediante \texttt{StateFlow}.
+    \item \textbf{Coordinación en Git:} Trabajar tres personas sobre la misma base de código reforzó la importancia de mantener una estructura limpia por paquetes y gestionar las ramas de forma ordenada para resolver los conflictos de integración.
+\end{itemize}
+
+\section{Limitaciones actuales de la aplicación}
+La versión entregada (\texttt{v1.0.0}) presenta algunas limitaciones acotadas dentro del alcance del proyecto:
+\begin{itemize}
+    \item \textbf{Persistencia exclusivamente local:} Los datos se guardan en la base de datos SQLite del propio terminal; no existe sincronización con bases de datos en la nube ni inicio de sesión con cuentas de usuario.
+    \item \textbf{Precisión GPS en interiores:} En aparcamientos subterráneos donde se pierde la señal de los satélites, la posición guardada corresponde al último punto capturado en el exterior, dependiendo de las notas del usuario para ubicar la plaza exacta.
+\end{itemize}
+
+\section{Líneas de trabajo futuro}
+Como posibles ampliaciones del proyecto a medio plazo se plantean las siguientes mejoras:
+\begin{enumerate}
+    \item \textbf{Detección automática por Bluetooth:} Implementar un servicio en segundo plano que detecte la desconexión del sistema Bluetooth del coche para sugerir el guardado automático de la posición en ese momento.
+    \item \textbf{Temporizador para estacionamiento regulado:} Añadir un temporizador con notificaciones locales configurables que avise al usuario antes de que expire el ticket de la zona azul.
+    \item \textbf{Búsqueda predictiva con Google Places:} Integrar la API de Google Places en el buscador del mapa para sugerir direcciones y parkings en tiempo real mientras se escribe.
+    \item \textbf{Widget de escritorio:} Diseñar un widget para la pantalla de inicio de Android que permita guardar el coche o consultar su posición con un solo toque sin abrir la aplicación completa.
+\end{enumerate}

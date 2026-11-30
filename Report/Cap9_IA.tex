@@ -1,0 +1,50 @@
+\chapter{Uso de herramientas de IA generativa}
+\label{cap:ia}
+
+De acuerdo con las indicaciones del Plan Docente de la Asignatura (PDA) de PAMN en la ULPGC, en este capítulo se documenta de forma transparente el uso de herramientas de Inteligencia Artificial durante el desarrollo del proyecto.
+
+\section{Declaración de uso}
+Durante la realización del trabajo empleamos herramientas de IA generativa como **herramienta de apoyo puntual** para consultar dudas técnicas sobre el ciclo de vida de corrutinas en pruebas unitarias, contrastar expresiones regulares y maquetar la plantilla de la memoria en \LaTeX.
+
+En todo momento el equipo revisó críticamente las sugerencias obtenidas, adaptando el código a la arquitectura del proyecto y comprobando su correcto funcionamiento mediante pruebas directas en Android Studio.
+
+\section{Herramientas empleadas y finalidad}
+\begin{itemize}
+    \item \textbf{Google Antigravity / Gemini:} Utilizado como asistente técnico para:
+    \begin{itemize}
+        \item Verificar la correspondencia entre los diez apartados de la memoria y la rúbrica oficial de la asignatura.
+        \item Resolver el problema de inicialización de despachadores en las pruebas unitarias de corrutinas mediante la creación de \texttt{MainDispatcherRule}.
+        \item Estructurar y compilar de forma modular los archivos de la memoria en \LaTeX.
+    \end{itemize}
+    \item \textbf{Cursor / GitHub Copilot:} Utilizado en el entorno de desarrollo como apoyo para:
+    \begin{itemize}
+        \item Proponer casos de prueba variados para el validador de matrículas de la DGT.
+        \item Consultar modificadores específicos de Jetpack Compose para alineación y márgenes.
+    \end{itemize}
+\end{itemize}
+
+\section{Ejemplos representativos de uso}
+
+\subsection{Ejemplo 1: Regla para pruebas unitarias con corrutinas (\texttt{MainDispatcherRule})}
+\begin{itemize}
+    \item \textbf{Consulta realizada:} \\
+    \textit{«Al ejecutar las pruebas unitarias de ParkCarViewModel con JUnit 4 obtengo un error indicando que Dispatchers.Main no está disponible. ¿Cómo se implementa una TestRule en Kotlin para sustituirlo por un despachador de pruebas?»}
+    \item \textbf{Respuesta proporcionada:} La herramienta facilitó la estructura de una clase basada en \texttt{TestWatcher} de JUnit 4, donde en el método \texttt{starting} se invoca \texttt{Dispatchers.setMain(testDispatcher)} y en \texttt{finished} se ejecuta \texttt{resetMain()}.
+    \item \textbf{Adaptación realizada por el equipo:} Comprobamos la compatibilidad con la versión \texttt{kotlinx-coroutines-test:1.8.1} incluida en el proyecto, adaptamos los imports e integramos la regla en las clases de prueba de los ViewModels.
+\end{itemize}
+
+\subsection{Ejemplo 2: Expresiones regulares para validar matrículas de la DGT}
+\begin{itemize}
+    \item \textbf{Consulta realizada:} \\
+    \textit{«Necesito una expresión regular y función de normalización en Kotlin para comprobar matrículas españolas según la DGT: formato actual (4 dígitos y 3 letras sin vocales, Ñ ni Q) y formato provincial histórico.»}
+    \item \textbf{Respuesta proporcionada:} Se sugirieron dos patrones de expresiones regulares y una función de limpieza para eliminar espacios y convertir a mayúsculas.
+    \item \textbf{Adaptación realizada por el equipo:} Detectamos que la propuesta inicial no cubría adecuadamente matrículas históricas con distintivos provinciales de una sola letra (como Madrid o Barcelona con una única letra final de serie). Corregimos la expresión regular, la encapsulamos en \texttt{LicensePlateValidator.kt} e implementamos una batería de tests unitarios específicos en \texttt{LicensePlateValidatorTest.kt} para verificar todas las casuísticas.
+\end{itemize}
+
+\section{Responsabilidad del equipo}
+Como autores del proyecto, asumimos la plena responsabilidad sobre el código entregado:
+\begin{itemize}
+    \item Comprendemos el funcionamiento de cada componente, función y fichero del repositorio.
+    \item Cada integrante está preparado para defender y explicar las decisiones técnicas adoptadas en la presentación.
+    \item Se ha verificado que las librerías empleadas cuentan con licencias de código abierto compatibles y no comprometen la seguridad de la aplicación.
+\end{itemize}

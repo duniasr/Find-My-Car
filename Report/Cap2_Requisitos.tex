@@ -1,0 +1,170 @@
+\chapter{Análisis de requisitos}
+\label{cap:requisitos}
+
+Antes de comenzar la implementación, definimos los requisitos funcionales y no funcionales de \textbf{Find My Car}, estableciendo el comportamiento esperado del sistema y las restricciones técnicas necesarias para asegurar un funcionamiento robusto.
+
+\section{Actores del sistema}
+Se identifican dos actores principales:
+\begin{itemize}
+    \item \textbf{Usuario:} Persona que interactúa con la aplicación para registrar su aparcamiento, consultar sus vehículos activos, recibir indicaciones de retorno o compartir la ubicación.
+    \item \textbf{Sistema Android y Servicios:} Servicios nativos del sistema operativo que la aplicación consume: el proveedor de ubicación GPS (\textit{Location Services}), el hardware de la cámara, el sistema de ficheros seguro (\textit{FileProvider}) y los servicios de Google Maps.
+\end{itemize}
+
+\newpage
+\section{Requisitos funcionales (RF)}
+
+\begin{table}[htbp]
+\centering
+\caption{Requisitos Funcionales de Find My Car}
+\label{tab:requisitos-funcionales}
+\begin{tabularx}{\textwidth}{@{}l p{4.2cm} X@{}}
+\toprule
+\textbf{Código} & \textbf{Requisito} & \textbf{Descripción detallada} \\
+\midrule
+\textbf{RF-01} & Obtención de ubicación GPS & El sistema debe obtener las coordenadas de latitud y longitud del usuario con alta precisión mediante el sensor GPS. \\
+\addlinespace
+\textbf{RF-02} & Registro de estacionamiento & El usuario puede registrar un nuevo aparcamiento introduciendo la matrícula del vehículo, coordenadas GPS, notas adicionales y fotografía opcional. \\
+\addlinespace
+\textbf{RF-03} & Validación de matrícula DGT & La aplicación valida y normaliza la matrícula en tiempo real, admitiendo tanto el formato moderno (\texttt{0000BBB}) como el provincial (\texttt{GC0000BB}). \\
+\addlinespace
+\textbf{RF-04} & Captura de fotografía & El usuario puede invocar la cámara del dispositivo para capturar una imagen del entorno de la plaza o cartel identificativo. \\
+\addlinespace
+\textbf{RF-05} & Persistencia de vehículos & Los registros de aparcamiento se almacenan de forma local y persistente en la base de datos relacional Room (SQLite). \\
+\addlinespace
+\textbf{RF-06} & Listado y control del tiempo & La aplicación lista las plazas activas ordenadas cronológicamente y calcula el tiempo transcurrido desde el momento del estacionamiento. \\
+\addlinespace
+\textbf{RF-07} & Navegación peatonal de regreso & El sistema permite iniciar un guiado externo en modo peatonal hacia las coordenadas del vehículo utilizando la aplicación Google Maps. \\
+\addlinespace
+\textbf{RF-08} & Compartición de ubicación & El usuario puede compartir las coordenadas y notas del vehículo mediante aplicaciones de mensajería (WhatsApp, Telegram, correo). \\
+\addlinespace
+\textbf{RF-09} & Liberación de plaza con «Deshacer» & El usuario puede eliminar un aparcamiento de la lista activa, contando con un aviso temporal (\textit{Snackbar}) para deshacer la acción si fue accidental. \\
+\addlinespace
+\textbf{RF-10} & Visualización y búsqueda en mapa & La aplicación muestra un mapa con la posición del usuario, los parkings cercanos y un buscador para filtrar zonas de aparcamiento por nombre. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Requisitos no funcionales (RNF)}
+Los requisitos no funcionales definen los criterios de rendimiento, seguridad, usabilidad y compatibilidad de la aplicación:
+
+\begin{itemize}
+    \item \textbf{RNF-01: Rendimiento y fluidez:} Las operaciones de entrada/salida (acceso a base de datos Room, procesamiento de imágenes y lecturas GPS) se ejecutan en hilos secundarios mediante corrutinas de Kotlin, evitando bloqueos en el hilo principal de la interfaz.
+    \item \textbf{RNF-02: Disponibilidad sin conexión (\textit{Offline}):} El almacenamiento local, las consultas, la captura de fotos y el cálculo de tiempos funcionan sin necesidad de conexión a Internet.
+    \item \textbf{RNF-03: Seguridad y privacidad de datos:}
+    \begin{itemize}
+        \item Los datos y fotografías se almacenan exclusivamente en el almacenamiento interno privado de la aplicación.
+        \item Las imágenes capturadas con la cámara se gestionan a través de un \texttt{FileProvider}, evitando el uso de rutas absolutas del sistema de ficheros.
+        \item La clave de la API de Google Maps se configura en el archivo \texttt{local.properties}, evitando su exposición en el repositorio público de control de versiones.
+    \end{itemize}
+    \item \textbf{RNF-04: Usabilidad y accesibilidad:}
+    \begin{itemize}
+        \item Se aplican componentes de \textbf{Material Design 3} con una jerarquía visual clara y contrastes adecuados para su lectura en exteriores.
+        \item Los elementos interactivos cumplen el tamaño táctil recomendado de al menos $48 \times 48$\,dp.
+        \item Se incluyen descripciones semánticas (\texttt{contentDescription}) en los botones e iconos para facilitar el uso con lectores de pantalla (TalkBack).
+    \end{itemize}
+    \item \textbf{RNF-05: Compatibilidad de plataforma:} La aplicación es compatible con versiones de Android a partir del nivel de API 24 (Android 7.0) y está compilada para el nivel de API 37 (Android 15+).
+    \item \textbf{RNF-06: Mantenibilidad del código:} Se sigue el patrón MVVM y la separación en capas de Clean Architecture para facilitar el mantenimiento y la realización de pruebas unitarias.
+\end{itemize}
+
+\section{Historias de usuario}
+Para concretar la interacción del usuario con las distintas funciones del sistema se definieron las siguientes historias de usuario, cubriendo los tres módulos principales de la aplicación:
+
+\subsection*{HU-01: Registro del aparcamiento con geolocalización y validación}
+\textbf{Como} conductor que acaba de aparcar su vehículo,\\
+\textbf{Quiero} que la aplicación obtenga mi posición GPS y valide la matrícula introducida,\\
+\textbf{Para} registrar el aparcamiento de forma rápida y sin errores de formato.
+\begin{itemize}
+    \item \textbf{Criterio 1:} Al pulsar «Obtener ubicación», la app solicita permisos de localización en caso de no tenerlos y guarda las coordenadas GPS.
+    \item \textbf{Criterio 2:} Si la matrícula no cumple el formato reglamentario de la DGT, el campo muestra un aviso de error explicativo en rojo y el botón de guardar queda deshabilitado.
+    \item \textbf{Criterio 3:} Al pulsar «Guardar aparcamiento», los datos se persisten en Room y la interfaz muestra una confirmación visual.
+\end{itemize}
+
+\subsection*{HU-02: Captura de fotografía de la plaza o columna}
+\textbf{Como} usuario que ha aparcado en un parking subterráneo con múltiples plantas,\\
+\textbf{Quiero} tomar una foto del número de plaza, columna o sector desde la propia app,\\
+\textbf{Para} disponer de una referencia visual clara al regresar al aparcamiento.
+\begin{itemize}
+    \item \textbf{Criterio 1:} Al pulsar el botón de cámara, la aplicación invoca la cámara nativa del sistema a través de un \texttt{FileProvider} seguro.
+    \item \textbf{Criterio 2:} Una vez confirmada la fotografía, la aplicación muestra una vista previa en miniatura con esquinas redondeadas en el formulario.
+    \item \textbf{Criterio 3:} La ruta de la fotografía se asocia al registro en Room para poder visualizarse posteriormente en el listado de plazas.
+\end{itemize}
+
+\subsection*{HU-03: Consulta de plazas activas y control del tiempo}
+\textbf{Como} conductor que ha dejado su vehículo en una zona de estacionamiento regulado,\\
+\textbf{Quiero} ver mis coches guardados y el tiempo transcurrido desde que aparqué,\\
+\textbf{Para} evitar sobrepasar el límite del ticket de la zona azul o estimar el coste del parking.
+\begin{itemize}
+    \item \textbf{Criterio 1:} En la pestaña «Mis plazas» se muestra la tarjeta de cada vehículo ordenado cronológicamente por fecha de aparcamiento.
+    \item \textbf{Criterio 2:} Cada tarjeta calcula y muestra el tiempo transcurrido en minutos u horas de forma legible (ej: «Hace 35 minutos»).
+    \item \textbf{Criterio 3:} Si no hay ningún vehículo registrado, se muestra una ilustración y un mensaje amigable indicando cómo registrar el primer coche.
+\end{itemize}
+
+\subsection*{HU-04: Retorno asistido al vehículo}
+\textbf{Como} usuario que necesita volver a su coche aparcado,\\
+\textbf{Quiero} abrir la app, consultar mi vehículo y pulsar un botón de navegación,\\
+\textbf{Para} que se inicie Google Maps guiándome paso a paso a pie hasta las coordenadas guardadas.
+\begin{itemize}
+    \item \textbf{Criterio 1:} En la tarjeta del vehículo se dispone de un botón directo de navegación con tamaño táctil accesible.
+    \item \textbf{Criterio 2:} Al pulsarlo, el sistema lanza un Intent hacia Google Maps en modo peatonal (\texttt{mode=w}) con las coordenadas exactas del coche.
+    \item \textbf{Criterio 3:} En caso de no tener Google Maps instalado, se ofrece un fallback mediante navegador web o visores de mapas alternativos.
+\end{itemize}
+
+\subsection*{HU-05: Compartición de la ubicación con terceros}
+\textbf{Como} persona que comparte vehículo con un familiar o compañero,\\
+\textbf{Quiero} enviar la ubicación de mi coche con un solo toque por aplicaciones de mensajería,\\
+\textbf{Para} que la otra persona pueda localizar el vehículo o recogerlo sin necesidad de darle indicaciones complejas.
+\begin{itemize}
+    \item \textbf{Criterio 1:} Al pulsar el botón «Compartir» en la tarjeta del vehículo, se abre el diálogo estándar de Android (\textit{ShareSheet}).
+    \item \textbf{Criterio 2:} El mensaje generado incluye la matrícula, las notas de la plaza y un enlace web de Google Maps con las coordenadas exactas.
+    \item \textbf{Criterio 3:} El receptor del mensaje puede abrir el enlace en cualquier dispositivo (Android, iOS o PC) sin necesidad de tener la app instalada.
+\end{itemize}
+
+\subsection*{HU-06: Liberación de plaza con opción de recuperación}
+\textbf{Como} conductor que ya ha retirado su vehículo,\\
+\textbf{Quiero} eliminar el registro de la lista pero disponer de unos segundos para deshacer el borrado si me he equivocado,\\
+\textbf{Para} mantener la lista limpia sin riesgo de perder la información por un toque accidental.
+\begin{itemize}
+    \item \textbf{Criterio 1:} Al pulsar «Liberar plaza», el vehículo desaparece de la pantalla y se muestra una barra de aviso (\textit{Snackbar}) con la acción «Deshacer».
+    \item \textbf{Criterio 2:} Si el usuario pulsa «Deshacer» antes de que expire el aviso, el vehículo se restaura en la base de datos y vuelve a aparecer en la lista.
+    \item \textbf{Criterio 3:} Si el aviso desaparece sin interacción, el registro se elimina definitivamente de la base de datos local.
+\end{itemize}
+
+\subsection*{HU-07: Búsqueda y filtrado de parkings en el mapa}
+\textbf{Como} conductor que busca un lugar donde aparcar cerca de su destino,\\
+\textbf{Quiero} explorar en el mapa los parkings públicos disponibles y filtrar por nombre en el buscador,\\
+\textbf{Para} encontrar rápidamente una zona de aparcamiento libre antes de llegar.
+\begin{itemize}
+    \item \textbf{Criterio 1:} En la pantalla de mapa se visualizan marcadores interactivos con los parkings públicos y sus plazas disponibles.
+    \item \textbf{Criterio 2:} Al escribir en la barra de búsqueda superior, el mapa filtra en tiempo real los marcadores visibles según el término introducido.
+    \item \textbf{Criterio 3:} Al pulsar sobre cualquier marcador, se despliega una ventana informativa con el nombre de la zona, plazas libres y si es gratuito o de pago.
+\end{itemize}
+
+\subsection*{HU-08: Gestión de permisos en tiempo de ejecución}
+\textbf{Como} usuario que abre la aplicación por primera vez o con permisos revocados,\\
+\textbf{Quiero} que la aplicación me solicite los permisos de ubicación y cámara de forma progresiva y con explicaciones claras,\\
+\textbf{Para} entender para qué se necesita cada permiso y poder utilizar la funcionalidad correspondiente sin cierres inesperados.
+\begin{itemize}
+    \item \textbf{Criterio 1:} Los permisos de ubicación fina y aproximada se solicitan únicamente cuando el usuario pulsa en obtener ubicación o interactúa con el mapa.
+    \item \textbf{Criterio 2:} El permiso de cámara se solicita únicamente en el momento en que el usuario pulsa sobre el icono de fotografía en el formulario.
+    \item \textbf{Criterio 3:} Si el usuario deniega un permiso con la opción de no volver a preguntar, la aplicación muestra un diálogo explicativo guiándole a los ajustes del sistema.
+\end{itemize}
+
+\subsection*{HU-09: Notificación y retroalimentación inmediata del estado del sistema}
+\textbf{Como} conductor que registra o modifica información sobre la marcha,\\
+\textbf{Quiero} recibir confirmaciones visuales inmediatas y claras ante cualquier acción (guardado, error o borrado),\\
+\textbf{Para} tener la certeza de que mis datos se han guardado correctamente antes de apagar la pantalla del móvil.
+\begin{itemize}
+    \item \textbf{Criterio 1:} Tras completar el guardado de una plaza, la pantalla muestra una barra de mensaje (\textit{Snackbar}) confirmando el éxito de la operación.
+    \item \textbf{Criterio 2:} Los botones de acción muestran estados deshabilitados visualmente diferenciados mientras los campos obligatorios no sean válidos.
+    \item \textbf{Criterio 3:} La aplicación reacciona de forma reactiva mediante flujos de estado (\texttt{StateFlow}), actualizando la interfaz instantáneamente ante cualquier cambio en la base de datos.
+\end{itemize}
+
+\subsection*{HU-10: Operatividad completa sin conexión a Internet (\textit{Offline-First})}
+\textbf{Como} usuario que estaciona habitualmente en parkings subterráneos o zonas sin cobertura móvil,\\
+\textbf{Quiero} poder registrar mi plaza, tomar la foto del pilar, consultar mis coches y revisar las notas sin conexión,\\
+\textbf{Para} que la aplicación sea totalmente fiable y útil en cualquier sótano o garaje.
+\begin{itemize}
+    \item \textbf{Criterio 1:} El formulario de registro permite guardar la plaza, las notas y la fotografía en la base de datos local SQLite (Room) sin requerir acceso a red.
+    \item \textbf{Criterio 2:} El listado de vehículos aparcados y la visualización de fotos se cargan directamente del almacenamiento interno del teléfono.
+    \item \textbf{Criterio 3:} La aplicación gestiona de forma transparente la ausencia de conectividad, deshabilitando únicamente las funciones que requieren red (como la navegación en Maps) e informando al usuario.
+\end{itemize}

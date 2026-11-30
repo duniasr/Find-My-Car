@@ -1,0 +1,49 @@
+\chapter{Introducción y objetivos}
+\label{cap:introduccion}
+
+\section{Contexto y motivación}
+    Recordar con exactitud el lugar donde se ha aparcado un vehículo es un problema habitual en zonas urbanas concurridas, centros comerciales, aparcamientos subterráneos o campus universitarios extensos. Esta situación no solo ocasiona pérdidas de tiempo, sino que en zonas reguladas (como la zona azul) puede derivar en sanciones por exceder el tiempo de estacionamiento permitido.
+
+Al analizar las alternativas disponibles en Google Play, observamos que muchas de ellas presentan interfaces sobrecargadas, exigen el registro obligatorio de cuentas en la nube o no funcionan sin conexión continua a Internet. Para ofrecer una solución directa, privada y eficiente, hemos desarrollado \textbf{Find My Car}.
+
+\textbf{Find My Car} es una aplicación móvil nativa en \textbf{Kotlin} para la plataforma \textbf{Android}. Su propósito es permitir al conductor registrar de forma rápida el punto exacto donde estaciona su vehículo, guardar una fotografía del entorno o plaza para tener una referencia visual, añadir notas descriptivas (como la planta o el número de plaza) y controlar el tiempo transcurrido desde el aparcamiento. Asimismo, la aplicación integra un sistema de guiado peatonal de retorno mediante Google Maps y permite compartir la ubicación del vehículo con otras personas a través de aplicaciones de mensajería.
+
+\section{Público objetivo}
+La aplicación está orientada a diversos perfiles de conductores:
+\begin{itemize}
+    \item \textbf{Conductores habituales y trabajadores:} Usuarios que aparcan a diario en zonas de rotación regulada y necesitan controlar el tiempo de estacionamiento.
+    \item \textbf{Comunidad universitaria:} Estudiantes, profesores y personal que acuden a recintos amplios con múltiples áreas de aparcamiento y necesitan recordar dónde dejaron su vehículo al terminar el día.
+    \item \textbf{Personas que comparten vehículo:} Familias o compañeros de trabajo que comparten coche y necesitan comunicarse la ubicación exacta en la que ha quedado aparcado.
+    \item \textbf{Visitantes y turistas:} Usuarios que no conocen bien la ciudad y requieren una referencia geográfica y visual clara para regresar al vehículo sin desorientarse.
+\end{itemize}
+
+\section{Objetivos del proyecto}
+Al plantear este trabajo final establecimos una serie de objetivos formativos y técnicos:
+
+\subsection{Objetivos generales}
+\begin{enumerate}
+    \item Aplicar de forma práctica los conocimientos de la asignatura \textit{Programación de Aplicaciones Móviles Nativas} (PAMN), cubriendo el ciclo completo de desarrollo: requisitos, diseño, arquitectura, programación y pruebas.
+    \item Desarrollar una aplicación nativa para Android utilizando el lenguaje oficial \textbf{Kotlin} y la interfaz moderna y declarativa \textbf{Jetpack Compose}.
+    \item Estructurar el proyecto siguiendo el patrón de arquitectura \textbf{MVVM} (\textit{Model-View-ViewModel}) junto a los principios de \textit{Clean Architecture}, asegurando una separación clara entre la interfaz, la lógica de negocio y la persistencia de datos.
+\end{enumerate}
+
+\subsection{Objetivos técnicos específicos}
+\begin{enumerate}
+    \item \textbf{Persistencia de datos con Room:} Gestionar la información de los vehículos en una base de datos local SQLite mediante la librería \textbf{Room}, asegurando que la aplicación funcione completamente sin conexión a internet (\textit{offline-first}).
+    \item \textbf{Geolocalización con el GPS del dispositivo:} Obtener la posición geográfica del usuario mediante la API \texttt{FusedLocationProviderClient} de Google Play Services, gestionando adecuadamente los permisos en tiempo de ejecución.
+    \item \textbf{Integración con la cámara:} Permitir capturar fotografías de la plaza de aparcamiento desde la app mediante un \texttt{FileProvider} seguro en el almacenamiento privado de la aplicación.
+    \item \textbf{Visualización en mapas con Google Maps:} Integrar la librería oficial de \textbf{Google Maps para Compose} para visualizar la posición del usuario, los parkings cercanos y los coches aparcados mediante marcadores interactivos.
+    \item \textbf{Validación de matrículas españolas:} Implementar la validación y normalización de matrículas según los formatos oficiales de la DGT, admitiendo tanto el formato actual (\texttt{0000BBB}) como el formato provincial histórico (\texttt{GC0000BB}).
+    \item \textbf{Diseño accesible y tolerante a errores:} Aplicar directrices de \textbf{Material Design 3}, garantizando tamaños táctiles mínimos de 48\,dp, buen contraste y acciones reversibles (botón «Deshacer» al borrar un vehículo).
+    \item \textbf{Verificación con pruebas automatizadas:} Desarrollar pruebas unitarias con JUnit 4 y corrutinas de prueba para verificar los repositorios, los ViewModels y la lógica de validación de matrículas.
+\end{enumerate}
+
+\section{Alcance de la aplicación}
+La aplicación está organizada en tres pantallas principales conectadas mediante una barra de navegación inferior:
+\begin{enumerate}
+    \item \textbf{Pantalla de "Mapa":} Muestra el mapa de Google Maps con la ubicación actual, puntos de interés de parkings públicos, puntos donde se encuentran los vehículos del usuario aparcados y un buscador para filtrar zonas de aparcamiento.
+    \item \textbf{Pantalla de "Registro":} Formulario para registrar un nuevo estacionamiento con la matrícula, coordenadas GPS, notas descriptivas y fotografía opcional.
+    \item \textbf{Pantalla de "Mis Plazas":} Listado de vehículos aparcados donde se muestra la foto, las notas, el tiempo transcurrido y acciones rápidas para navegar hacia el coche, compartir la posición o liberar la plaza con opción a deshacer.
+\end{enumerate}
+
+En esta versión los datos se almacenan exclusivamente de forma local en el terminal, lo que protege la privacidad del usuario, evita la necesidad de configurar servidores externos y garantiza el funcionamiento en zonas sin cobertura de red.

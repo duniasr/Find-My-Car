@@ -1,0 +1,64 @@
+\chapter{Gestión y persistencia de datos}
+\label{cap:datos}
+
+En una aplicación como \textbf{Find My Car}, la persistencia fiable de los datos es esencial: si el usuario no puede consultar la posición o la fotografía de su coche tras haberlo aparcado, la aplicación pierde su propósito. En este capítulo detallamos cómo se estructuran y almacenan los datos localmente y cómo se gestiona el estado en memoria durante la ejecución.
+
+\section{Mecanismos de persistencia y justificación de Room}
+Para el almacenamiento local de los vehículos utilizamos la biblioteca **Room** de Android Jetpack sobre SQLite. Descartamos el uso de ficheros planos o \textit{SharedPreferences} por motivos de consistencia y rendimiento:
+\begin{enumerate}
+    \item \textbf{Verificación en tiempo de compilación:} Room comprueba las consultas SQL durante la compilación, detectando posibles errores en los nombres de tablas o columnas antes de ejecutar la aplicación.
+    \item \textbf{Integración reactiva con Kotlin Flow:} Las consultas del DAO pueden devolver un flujo observable (\texttt{Flow}). De esta forma, cuando se inserta o elimina un vehículo, Room emite automáticamente la nueva lista de registros, manteniendo la interfaz sincronizada sin necesidad de refrescar manualmente los datos.
+    \item \textbf{Soporte nativo de corrutinas:} Las operaciones de inserción y borrado están definidas mediante funciones de suspensión (\texttt{suspend}), asegurando que los accesos a disco se ejecuten en hilos secundarios sin interferir en la fluidez de la interfaz.
+\end{enumerate}
+
+\section{Estructura de la entidad: \texttt{ParkedCarEntity}}
+Los datos de cada vehículo se definen en la clase \texttt{ParkedCarEntity}, que mapea la tabla relacional \texttt{parked\_cars}. En la tabla~\ref{tab:parked-car-entity} se detallan sus atributos.
+
+\begin{table}[htbp]
+\centering
+\caption{Campos de la entidad \texttt{ParkedCarEntity}}
+\label{tab:parked-car-entity}
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+\textbf{Campo} & \textbf{Tipo Kotlin} & \textbf{Tipo SQL} & \textbf{Descripción} \\
+\midrule
+\texttt{id} & \texttt{Long} & \texttt{INTEGER} & Clave primaria autoincremental (\texttt{autoGenerate = true}) para identificar de forma unívoca cada registro. \\
+\addlinespace
+\texttt{carName} & \texttt{String} & \texttt{TEXT} & Matrícula del vehículo normalizada según el estándar de la DGT. \\
+\addlinespace
+\texttt{latitude} & \texttt{Double} & \texttt{REAL} & Coordenada de latitud en grados decimales (WGS84). \\
+\addlinespace
+\texttt{longitude} & \texttt{Double} & \texttt{REAL} & Coordenada de longitud en grados decimales (WGS84). \\
+\addlinespace
+\texttt{photoUri} & \texttt{String?} & \texttt{TEXT} & Ruta URI interna de la fotografía capturada. Puede ser nula si no se adjuntó imagen. \\
+\addlinespace
+\texttt{notes} & \texttt{String} & \texttt{TEXT} & Notas descriptivas introducidas por el conductor (ej: planta, columna o referencias del lugar). \\
+\addlinespace
+\texttt{timestamp} & \texttt{Long} & \texttt{INTEGER} & Marca temporal en milisegundos (\texttt{System.currentTimeMillis()}) registrada al guardar el aparcamiento. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Consultas mediante la interfaz \texttt{ParkedCarDao}}
+Las operaciones contra la base de datos se declaran en la interfaz DAO:
+\begin{lstlisting}[language=Kotlin]
+@Dao
+interface ParkedCarDao {
+    @Query("SELECT * FROM parked_cars ORDER BY timestamp DESC")
+    fun getAllParkedCars(): Flow<List<ParkedCarEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertParkedCar(car: ParkedCarEntity): Long
+
+    @Query("DELETE FROM parked_cars WHERE id = :id")
+    suspend fun deleteParkedCar(id: Long)
+}
+\end{lstlisting}
+La consulta de recuperación ordena los registros de forma descendente por su marca temporal (\texttt{timestamp}), garantizando que el vehículo más recientemente aparcado aparezca siempre al inicio de la lista.
+
+\section{Gestión del estado en memoria}
+Durante el ciclo de vida de la aplicación, el estado de las pantallas se gestiona mediante \texttt{StateFlow}:
+\begin{itemize}
+    \item \textbf{Inmutabilidad del estado:} Las clases \texttt{UiState} utilizan campos de solo lectura (\texttt{val}). Cualquier modificación genera un nuevo objeto mediante \texttt{\_uiState.update \{ it.copy(...) \}}, lo que facilita el seguimiento de cambios y previene inconsistencias concurrentes.
+    \item \textbf{Persistencia ante rotaciones de pantalla:} Como los ViewModels están vinculados al ciclo de vida de la actividad mediante sus factorías, el estado cargado no se pierde cuando el usuario gira el dispositivo, evitando realizar nuevas lecturas de base de datos o llamadas al GPS.
+\end{itemize}

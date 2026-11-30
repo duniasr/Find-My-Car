@@ -1,0 +1,79 @@
+\chapter{Pruebas y validación}
+\label{cap:pruebas}
+
+Para comprobar que la aplicación responde de forma adecuada tanto en condiciones normales de uso como ante situaciones imprevistas (denegación de permisos o entradas de datos erróneas), llevamos a cabo una serie de pruebas automatizadas y funcionales.
+
+\section{Estrategia de verificación}
+La estrategia de pruebas se estructuró en dos niveles:
+\begin{enumerate}
+    \item \textbf{Pruebas unitarias automatizadas:} Tests implementados con JUnit 4 y librerías de prueba de corrutinas. Se ejecutan directamente en el entorno de desarrollo local sin necesidad de emulador y verifican el validador de matrículas, el repositorio de datos y los modelos de vista mediante un doble de prueba (\textit{Fake DAO}).
+    \item \textbf{Pruebas manuales en dispositivos reales y emuladores:} Pruebas de integración sobre terminales físicos y emuladores oficiales de Android Studio, orientadas a validar el comportamiento de los sensores GPS en movimiento, la cámara y el ciclo de vida ante rotaciones o suspensión de permisos.
+\end{enumerate}
+
+\section{Entornos y dispositivos de prueba}
+Las pruebas manuales se realizaron en tres configuraciones representativas:
+\begin{itemize}
+    \item \textbf{Dispositivo Físico 1:} Xiaomi Redmi Note 11 (Android 13 / HyperOS, API 33) — Empleado para verificar la precisión del sensor GPS en exteriores, la cámara física y el comportamiento ante restricciones de batería.
+    \item \textbf{Dispositivo Físico 2:} Google Pixel 6a (Android 14, API 34) — Utilizado para comprobar los diálogos de permisos de localización y la adaptación del tema visual Material You.
+    \item \textbf{Emulador de Android Studio:} Pixel 7 Pro (Android 15, API 35) — Utilizado para evaluar el comportamiento en resoluciones elevadas y la respuesta de la interfaz al girar la pantalla.
+\end{itemize}
+
+\section{Matriz de casos de prueba manuales}
+En la tabla~\ref{tab:casos-prueba} se recogen los principales casos de prueba manuales ejecutados, indicando las condiciones previas, la acción realizada y el resultado obtenido.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Matriz de casos de prueba manuales}
+\label{tab:casos-prueba}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X c@{}}
+\toprule
+\textbf{ID} & \textbf{Condición previa} & \textbf{Acción del usuario} & \textbf{Resultado obtenido} & \textbf{Estado} \\
+\midrule
+\textbf{CP-01} & Permisos GPS denegados. & Pulsar «Obtener ubicación» en Registro. & Solicita permisos en pantalla y captura coordenadas al concederlos. & Correcto \\
+\addlinespace
+\textbf{CP-02} & Formulario abierto. & Introducir matrícula con minúsculas y espacios: \texttt{" 1234 bcd "}. & Normaliza a \texttt{"1234BCD"} y valida formato DGT. & Correcto \\
+\addlinespace
+\textbf{CP-03} & Formulario abierto. & Introducir matrícula con vocal o letra Ñ: \texttt{"1234BAE"}. & Detecta error, muestra aviso en rojo y bloquea guardado. & Correcto \\
+\addlinespace
+\textbf{CP-04} & Matrícula y GPS listos. & Pulsar «Tomar foto» y capturar imagen. & Abre la cámara nativa, genera URI con FileProvider y previsualiza con Coil. & Correcto \\
+\addlinespace
+\textbf{CP-05} & Formulario cumplimentado. & Pulsar «Guardar aparcamiento». & Persiste en Room en segundo plano, muestra aviso y limpia los campos. & Correcto \\
+\addlinespace
+\textbf{CP-06} & Vehículo guardado previamente. & Acceder a la pestaña «Mis plazas». & Muestra tarjeta con tiempo transcurrido exacto y fotografía asociada. & Correcto \\
+\addlinespace
+\textbf{CP-07} & Coche en lista activa. & Pulsar «Navegar». & Inicia Intent hacia Google Maps en modo peatonal (\texttt{mode=w}). & Correcto \\
+\addlinespace
+\textbf{CP-08} & Coche en lista activa. & Pulsar «Compartir». & Abre menú de Android para enviar texto y enlace web de Maps. & Correcto \\
+\addlinespace
+\textbf{CP-09} & Coche en lista activa. & Pulsar «Liberar plaza». & Oculta el registro de la vista y muestra aviso con opción «Deshacer». & Correcto \\
+\addlinespace
+\textbf{CP-10} & Coche recién liberado. & Pulsar «Deshacer» en el aviso inferior. & Restaura el registro en Room y reaparece de inmediato en la lista. & Correcto \\
+\addlinespace
+\textbf{CP-11} & Mapa con parkings. & Escribir «San Telmo» en el buscador. & Filtra reactivamente los marcadores mostrando los coincidentes. & Correcto \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Problemas detectados durante el desarrollo y correcciones}
+Durante el proceso de implementación encontramos dos incidencias técnicas relevantes que requirieron ajustes específicos:
+\begin{enumerate}
+    \item \textbf{Excepción de seguridad con la cámara (\texttt{FileUriExposedException}):}
+    \begin{itemize}
+        \item \textit{Causa:} Inicialmente se intentó proporcionar a la cámara una URI estándar mediante \texttt{File.createTempFile()}. En versiones modernas de Android el sistema bloquea esta operación lanzando una excepción por motivos de seguridad.
+        \item \textit{Solución:} Configuramos un \texttt{FileProvider} en el manifiesto y empleamos \texttt{FileProvider.getUriForFile()}, generando URIs de tipo \texttt{content://} con permisos de acceso temporales para la aplicación de cámara.
+    \end{itemize}
+    \item \textbf{Fallo en pruebas unitarias con corrutinas (\texttt{IllegalStateException}):}
+    \begin{itemize}
+        \item \textit{Causa:} Al ejecutar los tests de los ViewModels sobre la JVM local, el despachador principal (\texttt{Dispatchers.Main}) no está inicializado al no existir el bucle de mensajes de Android.
+        \item \textit{Solución:} Implementamos la regla de prueba \texttt{MainDispatcherRule} con \texttt{kotlinx-coroutines-test}, sustituyendo temporalmente el despachador principal por \texttt{StandardTestDispatcher} durante la ejecución de los tests.
+    \end{itemize}
+\end{enumerate}
+
+\section{Pruebas unitarias automatizadas}
+En el directorio \texttt{app/src/test/java/com/findmycar} se incluyen las siguientes suites de pruebas automatizadas:
+\begin{itemize}
+    \item \texttt{LicensePlateValidatorTest}: Evalúa exhaustivamente casos límite de matrículas (formatos modernos válidos, formatos históricos provinciales, rechazo de vocales, letras no permitidas como Ñ o Q, y limpieza de espacios en blanco).
+    \item \texttt{ParkCarRepositoryTest}: Comprueba las operaciones de inserción, consulta y borrado del repositorio utilizando un doble de prueba en memoria (\texttt{FakeParkedCarDao}), verificando la correcta emisión mediante flujos \texttt{Flow}.
+    \item \texttt{ParkCarViewModelTest}: Verifica que el formulario actualiza adecuadamente el estado ante errores de validación y que la operación de guardado reinicia los campos correctamente tras confirmar el registro.
+\end{itemize}

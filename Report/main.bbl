@@ -1,0 +1,41 @@
+\begin{thebibliography}{1}
+
+\bibitem{android-arch}
+{Android Developers}, ``Guide to app architecture.''
+  \url{https://developer.android.com/topic/architecture}, 2024.
+\newblock Accedido en noviembre de 2026.
+
+\bibitem{android-compose}
+{Google LLC}, ``Jetpack compose tutorial and documentation.''
+  \url{https://developer.android.com/develop/ui/compose}, 2024.
+\newblock Accedido en noviembre de 2026.
+
+\bibitem{android-room}
+{Android Developers}, ``Save data in a local database using room.''
+  \url{https://developer.android.com/training/data-storage/room}, 2024.
+\newblock Accedido en noviembre de 2026.
+
+\bibitem{google-maps-compose}
+{Google Maps Platform}, ``Maps compose library for google maps sdk for
+  android.'' \url{https://github.com/googlemaps/android-maps-compose}, 2024.
+\newblock Accedido en noviembre de 2026.
+
+\bibitem{shneiderman2016}
+B.~Shneiderman, C.~Plaisant, M.~Cohen, S.~Jacobs, N.~Elmqvist, and
+  N.~Diakopoulos, {\em Designing the User Interface: Strategies for Effective
+  Human-Computer Interaction}.
+\newblock Pearson, 6th~ed., 2016.
+
+\bibitem{dgt-matriculas}
+{Dirección General de Tráfico (DGT)}, ``Matriculación de vehículos e
+  histórico de matrículas.''
+  \url{https://www.dgt.es/nuestros-servicios/vehiculos/matricular-un-vehiculo/},
+  2023.
+\newblock Accedido en noviembre de 2026.
+
+\bibitem{kotlin-coroutines}
+{JetBrains s.r.o.}, ``Kotlin coroutines and asynchronous flow.''
+  \url{https://kotlinlang.org/docs/coroutines-overview.html}, 2024.
+\newblock Accedido en noviembre de 2026.
+
+\end{thebibliography}

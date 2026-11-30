@@ -1,0 +1,63 @@
+\chapter{Proceso de desarrollo y gestión del proyecto}
+\label{cap:gestion}
+
+El desarrollo de \textbf{Find My Car} se llevó a cabo de forma colaborativa entre los tres integrantes del grupo, organizando las fases de trabajo mediante metodologías ágiles y utilizando **GitHub** como plataforma central para el control de versiones, el seguimiento de tareas y la revisión de código.
+
+\section{Etapas del desarrollo}
+El proyecto se desarrolló a lo largo del cuatrimestre a través de cuatro etapas principales:
+\begin{enumerate}
+    \item \textbf{Etapa 1: Análisis y diseño inicial (Semanas 1-2):} Definición de la temática libre, especificación de requisitos funcionales y no funcionales, diseño de bocetos de interfaz y elección de las tecnologías base (Kotlin, Jetpack Compose y Room).
+    \item \textbf{Etapa 2: Estructura base y persistencia (Semanas 3-4):} Configuración del repositorio en GitHub, preparación del proyecto en Android Studio con Gradle KTS, creación de las entidades y DAOs de Room y configuración de la API de Google Maps.
+    \item \textbf{Etapa 3: Implementación de funcionalidades y sensores (Semanas 5-6):} Desarrollo en paralelo de las pantallas principales, integración de la posición GPS con Fused Location Provider, captura de fotografías mediante FileProvider y desarrollo de la navegación externa y compartición.
+    \item \textbf{Etapa 4: Pruebas, accesibilidad y entrega (Semana 7):} Implementación de la suite de pruebas unitarias, aplicación de pautas de accesibilidad y usabilidad según Shneiderman, redacción de la memoria técnica y preparación del release final.
+\end{enumerate}
+
+\section{Flujo de trabajo en Git y gestión de ramas}
+Para mantener un historial ordenado y evitar interferencias en el código compartido, utilizamos una estrategia basada en ramas temáticas:
+\begin{itemize}
+    \item Rama \texttt{main}: Rama principal que contiene las versiones estables y probadas del proyecto, y sobre la cual se generó la etiqueta de release (\texttt{v1.0.0}).
+    \item Ramas de trabajo individuales:
+    \begin{itemize}
+        \item \texttt{develop-laura}: Desarrollo del módulo de registro de vehículos, base de datos local Room, gestión de fotos con FileProvider y pruebas unitarias de persistencia.
+        \item \texttt{develop-ayman}: Desarrollo de la pantalla de gestión de plazas («Mis plazas»), validador de matrículas de la DGT, utilidades de navegación externa y compartición, y mejoras de accesibilidad.
+        \item \texttt{Project-Report}: Rama dedicada a la redacción y maquetación de la memoria técnica en \LaTeX.
+    \end{itemize}
+\end{itemize}
+
+La incorporación de nuevas funcionalidades a la rama principal se realizó mediante integración de ramas, revisando los cambios y resolviendo los conflictos puntuales que surgieron en ficheros compartidos (como en \texttt{MainActivity.kt} al unificar las pantallas).
+
+\section{Planificación y seguimiento con Issues}
+En el repositorio de GitHub (\url{https://github.com/duniasr/Find-My-Car}) registramos las tareas y mejoras mediante **GitHub Issues**, organizadas según las fases del proyecto:
+\begin{itemize}
+    \item Análisis, diseño y configuración inicial del entorno.
+    \item Persistencia en Room y formulario de registro con cámara y GPS.
+    \item Listado de plazas, cálculo de tiempos transcurridos y validador de matrículas.
+    \item Batería de pruebas unitarias, accesibilidad y documentación de la memoria.
+\end{itemize}
+
+\section{Distribución de tareas y aportaciones individuales}
+El trabajo se distribuyó de manera equilibrada entre los tres miembros del equipo para que todos participaran activamente en la programación y conocieran la arquitectura global de la aplicación:
+
+\begin{itemize}
+    \item \textbf{Laura:}
+    \begin{itemize}
+        \item Diseño e implementación de la capa de persistencia local: base de datos Room (\texttt{AppDatabase}), entidad (\texttt{ParkedCarEntity}), consultas en \texttt{ParkedCarDao} y repositorio \texttt{ParkCarRepository}.
+        \item Desarrollo de la pantalla de registro de aparcamiento (\texttt{ParkCarScreen}) y su modelo de vista (\texttt{ParkCarViewModel}).
+        \item Configuración del \texttt{FileProvider} en el manifiesto e integración de la cámara nativa mediante \texttt{ActivityResultContracts.TakePicture()}.
+        \item Implementación de las pruebas unitarias para el repositorio y ViewModel (\texttt{ParkCarRepositoryTest}, \texttt{ParkCarViewModelTest}) utilizando el doble de prueba (\texttt{FakeParkedCarDao}).
+    \end{itemize}
+    \item \textbf{Ayman:}
+    \begin{itemize}
+        \item Diseño e implementación de la pantalla de plazas activas (\texttt{MyCarsScreen}), con su estado inmutable y modelo de vista (\texttt{MyCarsViewModel}).
+        \item Implementación del algoritmo de validación y normalización de matrículas de la DGT (\texttt{LicensePlateValidator.kt}) y sus pruebas unitarias (\texttt{LicensePlateValidatorTest}).
+        \item Desarrollo de las utilidades de formateo temporal (\texttt{DateTimeUtils.kt}), guiado peatonal en Google Maps (\texttt{NavigationUtils.kt}) y compartición de ubicación (\texttt{ShareUtils.kt}).
+        \item Implementación del mecanismo de tolerancia a fallos mediante la acción «Deshacer» en Snackbar y optimización de dimensiones táctiles y contrastes.
+    \end{itemize}
+    \item \textbf{Dunia:}
+    \begin{itemize}
+        \item Configuración inicial del proyecto en Android Studio con Gradle KTS y dependencias de Jetpack Compose.
+        \item Integración de la librería de Google Maps para Compose (\texttt{GoogleMap}) y configuración de la lectura de la clave de API desde \texttt{local.properties}.
+        \item Implementación de la pantalla del mapa interactivo (\texttt{MapScreen}) y captura de ubicación GPS con \texttt{FusedLocationProviderClient} (\texttt{LocationUtils.kt}).
+        \item Desarrollo del catálogo y repositorio de puntos de interés de parkings públicos (\texttt{ParkingRepository.kt}) para su visualización y filtrado en el mapa.
+    \end{itemize}
+\end{itemize}

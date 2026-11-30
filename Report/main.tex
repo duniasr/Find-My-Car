@@ -1,7 +1,7 @@
 \documentclass[12pt,oneside,a4paper]{report}
 
-% ====== Paquetes ======
-\usepackage[spanish,es-tabla]{babel}
+% ====== Paquetes esenciales ======
+\usepackage[spanish,es-tabla,es-noquoting]{babel}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{geometry}
@@ -15,36 +15,58 @@
   linkcolor=blue,
   citecolor=blue,
   urlcolor=blue,
-  pdfauthor={},
-  pdftitle={Memoria de Prácticas}
+  pdfauthor={Grupo de Prácticas},
+  pdftitle={Memoria Técnica - Find My Car (PAMN)}
 }
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{float}
 \usepackage{booktabs}
 \usepackage{longtable}
+\usepackage{tabularx}
 \usepackage{array}
 \usepackage{listings}
-\lstset{
-  basicstyle=\ttfamily\small,
-  breaklines=true,
-  frame=single,
-  numbers=left,
-  numberstyle=\tiny,
-  tabsize=2
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds}
+
+% Configuración para código fuente Kotlin
+\lstdefinelanguage{Kotlin}{
+  keywords={abstract, actual, as, as?, companion, const, constructor, data, enum, expect, external, false, final, for, fun, header, if, impl, import, in, infix, init, inline, inner, interface, internal, is, !is, lazy, null, object, open, operator, out, override, package, private, protected, public, reified, return, sealed, super, suspend, tailrec, this, throw, true, try, typealias, typeof, val, var, vararg, when, where, while, yield},
+  keywordstyle=\color{blue}\bfseries,
+  ndkeywords={class, interface, import, package},
+  ndkeywordstyle=\color{darkgray}\bfseries,
+  identifierstyle=\color{black},
+  sensitive=true,
+  comment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  commentstyle=\color{gray}\ttfamily,
+  stringstyle=\color{teal}\ttfamily,
+  morestring=[b]",
+  morestring=[s]{"""*}{*"""}
 }
 
-% ====== Metadatos personalizables ======
-\newcommand{\titulo}{\textbf{Título de la aplicación móvil}} % <-- Sustituir
-\newcommand{\autores}{Nombre Apellido1 Apellido2 \ Nombre Apellido1 Apellido2 \ Nombre Apellido1 Apellido2} % <-- Sustituir
+\lstset{
+  language=Kotlin,
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  tabsize=2,
+  showstringspaces=false,
+  backgroundcolor=\color{black!2}
+}
 
-% ====== Documento ======
+% ====== Metadatos ======
+\newcommand{\titulo}{Find My Car}
+
 \begin{document}
 
-% ---- Portada ----
+% ---- Portada Oficial Anónima ----
 \input{Portada}
 
-% ---- Índices ----
+% ---- Índices y numeración romana preliminar ----
 \pagenumbering{roman}
 \setcounter{page}{1}
 
@@ -57,35 +79,44 @@
 \listoftables
 \clearpage
 
-% ---- Cuerpo ----
+% ---- Cuerpo de la Memoria (Numeración Arábiga) ----
 \pagenumbering{arabic}
 \setcounter{page}{1}
 
-\chapter{Introducción}
-\input{Introduccion}
+% 1. Introducción y objetivos
+\input{Cap1_Introduccion}
 
-\chapter{Descripción de la aplicación incluyendo objetivos}
-\input{Descripcion}
+% 2. Análisis de requisitos
+\input{Cap2_Requisitos}
 
-\chapter{Diseño}
-\input{Diseno}
+% 3. Diseño de la interfaz y experiencia de usuario
+\input{Cap3_DisenoUI}
 
-\chapter{Arquitectura}
-\input{Arquitectura}
+% 4. Arquitectura de la aplicación
+\input{Cap4_Arquitectura}
 
-\chapter{Modelo de Datos}
-\input{ModeloDatos}
+% 5. Gestión y persistencia de datos
+\input{Cap5_Datos}
 
-\chapter{Desarrollo}
-\input{Desarrollo}
+% 6. Desarrollo e implementación
+\input{Cap6_Desarrollo}
 
-\chapter{Interfaces}
-\input{Interfaces}
+% 7. Pruebas y validación
+\input{Cap7_Pruebas}
 
-\chapter{Conclusiones}
-\input{Conclusiones}
+% 8. Proceso de desarrollo y gestión del proyecto
+\input{Cap8_Gestion}
 
-% ---- Bibliografía (opcional) ----
+% 9. Uso de herramientas de IA generativa
+\input{Cap9_IA}
+
+% 10. Conclusiones y trabajo futuro
+\input{Cap10_Conclusiones}
+
+% ---- Fuentes consultadas y bibliografía ----
+\clearpage
+\addcontentsline{toc}{chapter}{Fuentes consultadas}
+\nocite{*}
 \bibliographystyle{ieeetr}
 \bibliography{ref}
 
