@@ -4,13 +4,13 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +40,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,8 +80,23 @@ fun ParkCarScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var tempPhotoUri by remember { mutableStateOf<Uri?>(null) }
+
+    val fetchLocation: () -> Unit = {
+        viewModel.setFetchingLocation(true)
+        LocationUtils.getCurrentLocation(
+            context = context,
+            onLocationReceived = { location ->
+                viewModel.updateLocation(location.latitude, location.longitude)
+            },
+            onError = {
+                viewModel.setFetchingLocation(false)
+                viewModel.showMessage("No se pudo obtener la ubicación")
+            }
+        )
+    }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -92,17 +113,9 @@ fun ParkCarScreen(
         val coarseLocationGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] ?: false
 
         if (fineLocationGranted || coarseLocationGranted) {
-            LocationUtils.getCurrentLocation(
-                context = context,
-                onLocationReceived = { location ->
-                    viewModel.updateLocation(location.latitude, location.longitude)
-                },
-                onError = {
-                    Toast.makeText(context, "No se pudo obtener la ubicación", Toast.LENGTH_SHORT).show()
-                }
-            )
+            fetchLocation()
         } else {
-            Toast.makeText(context, "Se requieren permisos de ubicación", Toast.LENGTH_SHORT).show()
+            viewModel.showMessage("Se requieren permisos de ubicación")
         }
     }
 
@@ -110,28 +123,32 @@ fun ParkCarScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (!isGranted) {
-            Toast.makeText(
-                context,
-                "Se requieren permisos de notificación para recibir el aviso del parquímetro",
-                Toast.LENGTH_LONG
-            ).show()
+            viewModel.showMessage("Se requieren permisos de notificación para recibir el aviso del parquímetro")
         }
     }
 
-    LaunchedEffect(uiState.saveSuccess) {
-        if (uiState.saveSuccess) {
-            Toast.makeText(context, "¡Aparcamiento registrado con éxito!", Toast.LENGTH_LONG).show()
-            viewModel.resetSaveSuccess()
-        }
+    LaunchedEffect(uiState.userMessage) {
+        val message = uiState.userMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message = message,
+            duration = SnackbarDuration.Short
+        )
+        viewModel.onUserMessageShown()
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        contentWindowInsets = WindowInsets(0)
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Text(
             text = "Registrar aparcamiento",
             style = MaterialTheme.typography.headlineMedium,
@@ -179,6 +196,27 @@ fun ParkCarScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (uiState.recentPlates.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Matrículas recientes:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(uiState.recentPlates) { plate ->
+                            FilterChip(
+                                selected = uiState.carName == plate,
+                                onClick = { viewModel.updateCarName(plate) },
+                                label = { Text(plate) }
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -202,18 +240,28 @@ fun ParkCarScreen(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (uiState.latitude != null && uiState.longitude != null) {
-                    Text(
-                        text = "Latitud: ${"%.6f".format(uiState.latitude)}\nLongitud: ${"%.6f".format(uiState.longitude)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Text(
-                        text = "Ubicación aún no obtenida",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                when {
+                    uiState.isFetchingLocation -> {
+                        Text(
+                            text = "Obteniendo coordenadas GPS...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    uiState.latitude != null && uiState.longitude != null -> {
+                        Text(
+                            text = "Latitud: ${"%.6f".format(uiState.latitude)}\nLongitud: ${"%.6f".format(uiState.longitude)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    else -> {
+                        Text(
+                            text = "Pulsa el botón para registrar tu ubicación GPS",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -229,15 +277,7 @@ fun ParkCarScreen(
                         ) == PackageManager.PERMISSION_GRANTED
 
                         if (hasFineLocation || hasCoarseLocation) {
-                            LocationUtils.getCurrentLocation(
-                                context = context,
-                                onLocationReceived = { location ->
-                                    viewModel.updateLocation(location.latitude, location.longitude)
-                                },
-                                onError = {
-                                    Toast.makeText(context, "Error al obtener ubicación", Toast.LENGTH_SHORT).show()
-                                }
-                            )
+                            fetchLocation()
                         } else {
                             permissionLauncher.launch(
                                 arrayOf(
@@ -247,11 +287,23 @@ fun ParkCarScreen(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    enabled = !uiState.isFetchingLocation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Default.LocationOn, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Obtener ubicación actual")
+                    if (uiState.isFetchingLocation) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Obteniendo ubicación...")
+                    } else {
+                        Icon(Icons.Default.LocationOn, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Obtener ubicación actual")
+                    }
                 }
             }
         }
@@ -518,6 +570,7 @@ fun ParkCarScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
+        }
         }
     }
 }

@@ -17,21 +17,43 @@ data class ParkCarUiState(
     val carName: String = "",
     val isLicensePlateValid: Boolean = false,
     val licensePlateError: String? = null,
+    val recentPlates: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val isFetchingLocation: Boolean = false,
     val photoUri: String? = null,
     val notes: String = "",
     val hasParkingMeter: Boolean = false,
     val parkingDurationMinutes: Int = 60,
     val advanceNoticeMinutes: Int = 15,
     val isSaving: Boolean = false,
-    val saveSuccess: Boolean = false
+    val userMessage: String? = null
 )
 
 class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ParkCarUiState())
     val uiState: StateFlow<ParkCarUiState> = _uiState.asStateFlow()
+
+    init {
+        observeRecentPlates()
+    }
+
+    /**
+     * Carga las matrículas recientes para ofrecer atajos rápidos al usuario (Reglas 2 y 8).
+     */
+    private fun observeRecentPlates() {
+        viewModelScope.launch {
+            repository.getAllParkedCars().collect { cars ->
+                val plates = cars
+                    .map { LicensePlateValidator.normalize(it.carName) }
+                    .filter { LicensePlateValidator.isValid(it) }
+                    .distinct()
+                    .take(5)
+                _uiState.update { it.copy(recentPlates = plates) }
+            }
+        }
+    }
 
     fun updateCarName(name: String) {
         val normalized = LicensePlateValidator.normalize(name)
@@ -50,8 +72,18 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         }
     }
 
+    fun setFetchingLocation(fetching: Boolean) {
+        _uiState.update { it.copy(isFetchingLocation = fetching) }
+    }
+
     fun updateLocation(lat: Double, lng: Double) {
-        _uiState.update { it.copy(latitude = lat, longitude = lng) }
+        _uiState.update {
+            it.copy(
+                latitude = lat,
+                longitude = lng,
+                isFetchingLocation = false
+            )
+        }
     }
 
     fun updatePhotoUri(uri: String?) {
@@ -120,7 +152,7 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
             _uiState.update {
                 it.copy(
                     isSaving = false,
-                    saveSuccess = true,
+                    userMessage = "¡Aparcamiento registrado con éxito!",
                     carName = "",
                     isLicensePlateValid = false,
                     licensePlateError = null,
@@ -134,8 +166,12 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         }
     }
 
-    fun resetSaveSuccess() {
-        _uiState.update { it.copy(saveSuccess = false) }
+    fun showMessage(message: String) {
+        _uiState.update { it.copy(userMessage = message) }
+    }
+
+    fun onUserMessageShown() {
+        _uiState.update { it.copy(userMessage = null) }
     }
 
     companion object {
