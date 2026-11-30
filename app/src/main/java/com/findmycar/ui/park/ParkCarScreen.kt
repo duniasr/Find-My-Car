@@ -132,7 +132,7 @@ fun ParkCarScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Información del Vehículo",
+                        text = "Información del vehículo",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -141,7 +141,7 @@ fun ParkCarScreen(
                 OutlinedTextField(
                     value = uiState.carName,
                     onValueChange = { viewModel.updateCarName(it) },
-                    label = { Text("Matrícula del coche") },
+                    label = { Text("Matrícula del vehículo") },
                     placeholder = { Text("Ej: 1234BCD o GC1234BC") },
                     isError = uiState.licensePlateError != null,
                     supportingText = {
