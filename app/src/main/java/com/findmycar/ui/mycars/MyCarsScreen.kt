@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocationOn
@@ -31,6 +32,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,7 +51,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -130,6 +135,18 @@ fun MyCarsScreen(
                     notes = car.notes
                 )
             },
+            onCopyLink = { car ->
+                val copied = ShareUtils.copyLocationLinkToClipboard(
+                    context = context,
+                    carName = car.carName,
+                    latitude = car.latitude,
+                    longitude = car.longitude
+                )
+                viewModel.showMessage(
+                    if (copied) "Se ha copiado el enlace al portapapeles"
+                    else "No se pudo copiar el enlace al portapapeles"
+                )
+            },
             modifier = Modifier.padding(innerPadding)
         )
     }
@@ -156,6 +173,7 @@ fun MyCarsContent(
     onNavigateToCar: (ParkedCarEntity) -> Unit,
     onDeleteCarClick: (ParkedCarEntity) -> Unit,
     onShareCar: (ParkedCarEntity) -> Unit,
+    onCopyLink: (ParkedCarEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -225,7 +243,8 @@ fun MyCarsContent(
                             car = car,
                             onNavigateClick = { onNavigateToCar(car) },
                             onDeleteClick = { onDeleteCarClick(car) },
-                            onShareClick = { onShareCar(car) }
+                            onShareClick = { onShareCar(car) },
+                            onCopyLinkClick = { onCopyLink(car) }
                         )
                     }
                     item {
@@ -246,6 +265,7 @@ fun ParkedCarCard(
     onNavigateClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onShareClick: () -> Unit,
+    onCopyLinkClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -527,14 +547,50 @@ fun ParkedCarCard(
                     Text(text = "Liberar")
                 }
 
-                FilledTonalIconButton(
-                    onClick = onShareClick,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = "Compartir ubicación de ${car.carName}"
-                    )
+                Box {
+                    var showShareMenu by remember { mutableStateOf(false) }
+
+                    FilledTonalIconButton(
+                        onClick = { showShareMenu = true },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Compartir ubicación de ${car.carName}"
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showShareMenu,
+                        onDismissRequest = { showShareMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Copiar enlace") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                showShareMenu = false
+                                onCopyLinkClick()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Enviar a otra app") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                showShareMenu = false
+                                onShareClick()
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -621,7 +677,8 @@ private fun MyCarsScreenEmptyPreview() {
             uiState = MyCarsUiState(isLoading = false, parkedCars = emptyList()),
             onNavigateToCar = {},
             onDeleteCarClick = {},
-            onShareCar = {}
+            onShareCar = {},
+            onCopyLink = {}
         )
     }
 }
@@ -654,7 +711,8 @@ private fun MyCarsScreenWithDataPreview() {
             uiState = MyCarsUiState(isLoading = false, parkedCars = sampleCars),
             onNavigateToCar = {},
             onDeleteCarClick = {},
-            onShareCar = {}
+            onShareCar = {},
+            onCopyLink = {}
         )
     }
 }

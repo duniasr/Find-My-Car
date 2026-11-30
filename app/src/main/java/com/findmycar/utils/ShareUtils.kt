@@ -1,5 +1,7 @@
 package com.findmycar.utils
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -55,6 +57,31 @@ object ShareUtils {
     }
 
     /**
+     * Copia el enlace de Google Maps de la plaza al portapapeles del dispositivo.
+     *
+     * @return `true` si se copió correctamente, `false` si no se pudo acceder al portapapeles.
+     */
+    fun copyLocationLinkToClipboard(
+        context: Context,
+        carName: String,
+        latitude: Double,
+        longitude: Double
+    ): Boolean {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            ?: return false
+        val url = buildMapsUrl(latitude = latitude, longitude = longitude)
+        val clip = ClipData.newPlainText("Ubicación de $carName", url)
+        clipboard.setPrimaryClip(clip)
+        return true
+    }
+
+    /**
+     * Construye la URL directa a Google Maps para las coordenadas indicadas.
+     */
+    internal fun buildMapsUrl(latitude: Double, longitude: Double): String =
+        "https://maps.google.com/?q=$latitude,$longitude"
+
+    /**
      * Genera el cuerpo del texto que se compartirá, incluyendo un enlace directo a Google Maps.
      */
     internal fun buildShareMessage(
@@ -64,7 +91,7 @@ object ShareUtils {
         notes: String
     ): String = buildString {
         appendLine("He aparcado \"$carName\" aquí:")
-        append("https://maps.google.com/?q=$latitude,$longitude")
+        append(buildMapsUrl(latitude = latitude, longitude = longitude))
         if (notes.isNotBlank()) {
             appendLine()
             append("Notas: $notes")

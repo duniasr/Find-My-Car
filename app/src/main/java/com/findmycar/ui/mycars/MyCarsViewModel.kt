@@ -123,6 +123,13 @@ class MyCarsViewModel(
     }
 
     /**
+     * Muestra un mensaje informativo temporal al usuario (sin acción de deshacer).
+     */
+    fun showMessage(message: String) {
+        _uiState.update { it.copy(lastDeletedCar = null, userMessage = message) }
+    }
+
+    /**
      * Limpia el mensaje informativo tras haber sido procesado o mostrado al usuario.
      */
     fun onUserMessageShown() {
