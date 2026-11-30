@@ -19,11 +19,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -66,7 +68,11 @@ import com.findmycar.ui.components.StatusCardComponent
 import com.findmycar.ui.theme.FindMyCarTheme
 import com.findmycar.utils.DateTimeUtils
 import com.findmycar.utils.NavigationUtils
+import com.findmycar.utils.ParkingAlarmScheduler
 import com.findmycar.utils.ShareUtils
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Pantalla principal de la Funcionalidad 3: Estado de vehículos aparcados y regreso.
@@ -132,7 +138,10 @@ fun MyCarsScreen(
     uiState.carToDelete?.let { car ->
         DeleteCarConfirmationDialog(
             carName = car.carName,
-            onConfirm = { viewModel.onConfirmDeleteCar() },
+            onConfirm = {
+                ParkingAlarmScheduler.cancelParkingAlarm(context, car.id)
+                viewModel.onConfirmDeleteCar()
+            },
             onDismiss = { viewModel.onDismissDeleteDialog() }
         )
     }
@@ -389,6 +398,84 @@ fun ParkedCarCard(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+
+            // Estado del ticket de parquímetro / Zona azul
+            if (car.parkingMeterExpiryTimestamp != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                val now = System.currentTimeMillis()
+                val diffMillis = car.parkingMeterExpiryTimestamp - now
+                val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+                val expiryTimeStr = timeFormat.format(Date(car.parkingMeterExpiryTimestamp))
+
+                if (diffMillis <= 0) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "Aviso: El ticket de parquímetro expiró a las $expiryTimeStr"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "¡Ticket de parquímetro EXPIRADO! (Finalizó a las $expiryTimeStr)",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
+                } else {
+                    val remainingMinutes = (diffMillis / (60 * 1000L)).toInt()
+                    val remainingHours = remainingMinutes / 60
+                    val minsLeft = remainingMinutes % 60
+                    val remainingText = if (remainingHours > 0) {
+                        "${remainingHours}h ${minsLeft}m"
+                    } else {
+                        "$minsLeft min"
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "Ticket de parquímetro activo: quedan $remainingText, expira a las $expiryTimeStr"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Alarm,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Ticket Zona Azul: Quedan $remainingText (Expira a las $expiryTimeStr)",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
                     }
                 }
             }

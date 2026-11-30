@@ -3,6 +3,7 @@ package com.findmycar.ui.park
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,9 +26,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +64,10 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.findmycar.utils.ImageUtils
 import com.findmycar.utils.LocationUtils
+import com.findmycar.utils.ParkingAlarmScheduler
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun ParkCarScreen(
@@ -106,6 +114,18 @@ fun ParkCarScreen(
         }
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (!isGranted) {
+            Toast.makeText(
+                context,
+                "Se requieren permisos de notificación para recibir el aviso del parquímetro",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     LaunchedEffect(uiState.saveSuccess) {
         if (uiState.saveSuccess) {
             Toast.makeText(context, "¡Aparcamiento registrado con éxito!", Toast.LENGTH_LONG).show()
@@ -141,7 +161,7 @@ fun ParkCarScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Información del Vehículo",
+                        text = "Información del vehículo",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -150,7 +170,7 @@ fun ParkCarScreen(
                 OutlinedTextField(
                     value = uiState.carName,
                     onValueChange = { viewModel.updateCarName(it) },
-                    label = { Text("Matrícula del coche") },
+                    label = { Text("Matrícula del vehículo") },
                     placeholder = { Text("Ej: 1234BCD o GC1234BC") },
                     isError = uiState.licensePlateError != null,
                     supportingText = {
@@ -366,10 +386,164 @@ fun ParkCarScreen(
             }
         }
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Alarm,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = "Aviso de parquímetro",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Zona Azul / Ticket limitado",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = uiState.hasParkingMeter,
+                        onCheckedChange = { isChecked ->
+                            viewModel.updateHasParkingMeter(isChecked)
+                            if (isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val hasNotifPermission = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (!hasNotifPermission) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        }
+                    )
+                }
+
+                if (uiState.hasParkingMeter) {
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = "Límite de tiempo del ticket:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(30 to "30 min", 60 to "1 hora", 90 to "1 h 30 min").forEach { (mins, label) ->
+                            FilterChip(
+                                selected = uiState.parkingDurationMinutes == mins,
+                                onClick = { viewModel.updateParkingDurationMinutes(mins) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(120 to "2 horas", 180 to "3 horas", 240 to "4 horas").forEach { (mins, label) ->
+                            FilterChip(
+                                selected = uiState.parkingDurationMinutes == mins,
+                                onClick = { viewModel.updateParkingDurationMinutes(mins) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = "Antelación del aviso sonoro:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(10 to "10 min antes", 15 to "15 min antes").forEach { (mins, label) ->
+                            FilterChip(
+                                selected = uiState.advanceNoticeMinutes == mins,
+                                onClick = { viewModel.updateAdvanceNoticeMinutes(mins) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+                    val estimatedExpiryTime = System.currentTimeMillis() + (uiState.parkingDurationMinutes * 60 * 1000L)
+                    val estimatedAlarmTime = estimatedExpiryTime - (uiState.advanceNoticeMinutes * 60 * 1000L)
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsActive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "El ticket expirará a las ${timeFormat.format(Date(estimatedExpiryTime))}. Sonará una alarma a las ${timeFormat.format(Date(estimatedAlarmTime))} (${uiState.advanceNoticeMinutes} min antes).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
 
         Button(
-            onClick = { viewModel.saveParkedCar() },
+            onClick = {
+                viewModel.saveParkedCar { carId, carName, expiryTimestamp, advanceMinutes ->
+                    if (expiryTimestamp != null) {
+                        ParkingAlarmScheduler.scheduleParkingAlarm(
+                            context = context,
+                            carId = carId.toInt(),
+                            carName = carName,
+                            expiryTimestamp = expiryTimestamp,
+                            advanceMinutes = advanceMinutes
+                        )
+                    }
+                }
+            },
             enabled = uiState.isLicensePlateValid && uiState.latitude != null && uiState.longitude != null && !uiState.isSaving,
             modifier = Modifier
                 .fillMaxWidth()

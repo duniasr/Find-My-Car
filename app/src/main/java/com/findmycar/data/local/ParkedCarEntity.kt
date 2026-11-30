@@ -12,5 +12,7 @@ data class ParkedCarEntity(
     val longitude: Double,
     val photoUri: String?,
     val notes: String,
-    val timestamp: Long
+    val timestamp: Long,
+    val parkingMeterDurationMinutes: Int? = null,
+    val parkingMeterExpiryTimestamp: Long? = null
 )

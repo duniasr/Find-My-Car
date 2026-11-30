@@ -23,6 +23,9 @@ data class ParkCarUiState(
     val isFetchingLocation: Boolean = false,
     val photoUri: String? = null,
     val notes: String = "",
+    val hasParkingMeter: Boolean = false,
+    val parkingDurationMinutes: Int = 60,
+    val advanceNoticeMinutes: Int = 15,
     val isSaving: Boolean = false,
     val saveSuccess: Boolean = false
 )
@@ -91,7 +94,21 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         _uiState.update { it.copy(notes = notes) }
     }
 
-    fun saveParkedCar() {
+    fun updateHasParkingMeter(enabled: Boolean) {
+        _uiState.update { it.copy(hasParkingMeter = enabled) }
+    }
+
+    fun updateParkingDurationMinutes(minutes: Int) {
+        _uiState.update { it.copy(parkingDurationMinutes = minutes) }
+    }
+
+    fun updateAdvanceNoticeMinutes(minutes: Int) {
+        _uiState.update { it.copy(advanceNoticeMinutes = minutes) }
+    }
+
+    fun saveParkedCar(
+        onCarSaved: ((carId: Long, carName: String, expiryTimestamp: Long?, advanceMinutes: Int) -> Unit)? = null
+    ) {
         val currentState = _uiState.value
 
         if (!LicensePlateValidator.isValid(currentState.carName) || currentState.latitude == null || currentState.longitude == null) {
@@ -104,13 +121,33 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         _uiState.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
-            repository.saveParkedCar(
-                carName = LicensePlateValidator.normalize(currentState.carName),
+            val now = System.currentTimeMillis()
+            val expiryTimestamp = if (currentState.hasParkingMeter) {
+                now + (currentState.parkingDurationMinutes * 60 * 1000L)
+            } else {
+                null
+            }
+
+            val normalizedName = LicensePlateValidator.normalize(currentState.carName)
+
+            val carId = repository.saveParkedCar(
+                carName = normalizedName,
                 latitude = currentState.latitude,
                 longitude = currentState.longitude,
                 photoUri = currentState.photoUri,
-                notes = currentState.notes
+                notes = currentState.notes,
+                parkingMeterDurationMinutes = if (currentState.hasParkingMeter) currentState.parkingDurationMinutes else null,
+                parkingMeterExpiryTimestamp = expiryTimestamp
             )
+
+            if (currentState.hasParkingMeter) {
+                onCarSaved?.invoke(
+                    carId,
+                    normalizedName,
+                    expiryTimestamp,
+                    currentState.advanceNoticeMinutes
+                )
+            }
 
             _uiState.update {
                 it.copy(
@@ -120,7 +157,10 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
                     isLicensePlateValid = false,
                     licensePlateError = null,
                     photoUri = null,
-                    notes = ""
+                    notes = "",
+                    hasParkingMeter = false,
+                    parkingDurationMinutes = 60,
+                    advanceNoticeMinutes = 15
                 )
             }
         }
