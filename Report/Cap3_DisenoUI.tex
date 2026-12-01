@@ -13,6 +13,8 @@ La aplicación se organiza en tres pantallas principales conectadas de forma per
 
 La navegación entre pantallas se controla mediante una variable de estado observable (\texttt{currentDestination}) almacenada con \texttt{rememberSaveable}. De este modo, la pestaña activa se conserva ante cambios de configuración, como la rotación de la pantalla o cambios de tema en el sistema operativo.
 
+\newpage
+
 \section{Descripción de las pantallas}
 
 \subsection{Pantalla de Mapa (\texttt{MapScreen})}
@@ -52,12 +54,47 @@ Muestra el estado de los vehículos actualmente estacionados:
 \end{itemize}
 
 \section{Decisiones de diseño y usabilidad}
-En el diseño de la interacción aplicamos principios reconocidos de usabilidad, tomando como referencia las directrices de las \textbf{Ocho Reglas de Oro de Shneiderman}:
-\begin{enumerate}
-    \item \textbf{Consistencia (Regla 1):} Empleamos una paleta de colores coherente basada en tonos azules y neutros de Material 3, tipografías uniformes e iconografía estandarizada de Google Material Icons.
-    \item \textbf{Retroalimentación al usuario (Regla 3):} La interfaz informa de lo que ocurre en cada momento: errores de formato en la matrícula, mensajes de éxito al guardar o avisos mientras se busca la señal de satélites GPS.
-    \item \textbf{Reversibilidad de acciones (Regla 6):} Para la eliminación de un vehículo, en lugar de utilizar un cuadro de confirmación modal que interrumpe la navegación, implementamos el patrón de \textbf{acción reversible con Snackbar}: el elemento se retira de la lista pero se ofrece durante unos segundos la opción «Deshacer» para restaurarlo si el toque fue involuntario.
-\end{enumerate}
+En el diseño de la interacción aplicamos principios reconocidos de usabilidad, tomando como referencia las \textbf{Ocho Reglas de Oro de Shneiderman}. Con el objetivo de garantizar que cada principio se traduzca en decisiones concretas de diseño, en la tabla~\ref{tab:reglas-shneiderman} se recoge la trazabilidad completa de las ocho reglas sobre los archivos fuente del proyecto y cómo se ha materializado cada una en la aplicación.
+
+{\footnotesize
+\begin{longtable}{@{} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-7.2cm-4\tabcolsep\relax} @{}}
+\caption{Trazabilidad e implementación de las Ocho Reglas de Oro de Shneiderman en el código}
+\label{tab:reglas-shneiderman} \\
+\toprule
+\textbf{Regla} & \textbf{Dónde se cumple en el código} & \textbf{Cómo se implementa} \\
+\midrule
+\endfirsthead
+
+\multicolumn{3}{@{}l}{\textit{\tablename\ \thetable{} (continuación)}} \\[4pt]
+\toprule
+\textbf{Regla} & \textbf{Dónde se cumple en el código} & \textbf{Cómo se implementa} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r@{}}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+\textbf{1. Esforzarse por la consistencia} & \texttt{MainActivity.kt}, \texttt{MyCarsScreen.kt}, \texttt{ParkCarScreen.kt} & Paleta y estilos coherentes de Material Design 3, iconos semánticos uniformes en la \texttt{NavigationBar} (\texttt{Map}, \texttt{LocalParking}, \texttt{DirectionsCar}), misma jerarquía tipográfica en cabeceras (\texttt{headlineMedium} + \texttt{heading()}), tarjetas con bordes redondeados y botones consistentes en formato frase. \\
+\addlinespace
+\textbf{2. Permitir atajos para usuarios frecuentes} & \texttt{ParkCarScreen.kt}, \texttt{ParkCarViewModel.kt} & Chips seleccionables de matrículas recientes (\texttt{FilterChip}) para rellenar la matrícula con 1 toque, y atajo de teclado \texttt{ImeAction.Next} en el campo de matrícula. \\
+\addlinespace
+\textbf{3. Ofrecer retroalimentación informativa} & \texttt{MyCarsScreen.kt}, \texttt{ParkCarScreen.kt} & En \texttt{MyCarsScreen}: \texttt{StatusCardComponent} con el conteo en tiempo real, spinner de carga y \texttt{SnackbarHost} accesible. En \texttt{ParkCarScreen}: spinner «Obteniendo ubicación...» al pedir GPS, spinner en el botón al guardar y aviso al finalizar. \\
+\addlinespace
+\textbf{4. Diseñar diálogos que produzcan cierre} & \texttt{MyCarsScreen.kt}, \texttt{ParkCarScreen.kt} & Flujo completo inicio $\rightarrow$ confirmación (\texttt{DeleteCarConfirmationDialog}) $\rightarrow$ cierre con \texttt{Snackbar} en \texttt{MyCarsScreen}; y ciclo completo guardar $\rightarrow$ limpiar formulario $\rightarrow$ confirmación de éxito en \texttt{ParkCarScreen}. \\
+\addlinespace
+\textbf{5. Prevención y manejo de errores simples} & \texttt{LicensePlateValidator.kt}, \texttt{NavigationUtils.kt}, \texttt{ShareUtils.kt} & Validación en tiempo real de los 2 formatos de matrícula con mensajes claros si hay vocales/Ñ o formato erróneo, botón de guardar deshabilitado hasta tener datos válidos, y fallbacks seguros si no hay app de mapas o compartir. \\
+\addlinespace
+\textbf{6. Permitir deshacer acciones} & \texttt{MyCarsScreen.kt}, \texttt{MyCarsViewModel.kt}, \texttt{ParkCarRepository.kt} & Al liberar una plaza aparece un \texttt{Snackbar} con «Deshacer» (\texttt{onUndoDeleteCar()} $\rightarrow$ \texttt{restoreParkedCar()}) que restaura el registro exacto en Room. Además, el diálogo previo permite «Cancelar». \\
+\addlinespace
+\textbf{7. Apoyar el control interno del usuario} & Toda la app (\texttt{MyCarsScreen}, \texttt{ParkCarScreen}) & Ninguna acción (GPS, cámara, navegación externa, compartir o borrado) se ejecuta automáticamente sin petición explícita del usuario. \\
+\addlinespace
+\textbf{8. Reducir carga de memoria a corto plazo} & \texttt{ParkCarScreen.kt}, \texttt{MyCarsScreen.kt} & Chips de matrículas recientes (reconocimiento en vez de recuerdo), \texttt{supportingText} con ejemplos visibles (\texttt{1490CTN}, \texttt{GC1490BD}) y tarjetas con foto de la plaza, notas y tiempo relativo («Hace 15 min»). \\
+\end{longtable}
+}
 
 \section{Accesibilidad}
 Para asegurar que la aplicación pueda utilizarse con comodidad por cualquier persona, se tuvieron en cuenta las siguientes pautas:

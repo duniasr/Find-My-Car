@@ -10,17 +10,29 @@ Se identifican dos actores principales:
     \item \textbf{Sistema Android y Servicios:} Servicios nativos del sistema operativo que la aplicación consume: el proveedor de ubicación GPS (\textit{Location Services}), el hardware de la cámara, el sistema de ficheros seguro (\textit{FileProvider}) y los servicios de Google Maps.
 \end{itemize}
 
-\newpage
 \section{Requisitos funcionales (RF)}
 
-\begin{table}[htbp]
-\centering
+\begin{longtable}{@{} >{\raggedright\arraybackslash}p{1.6cm} >{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-5.8cm-4\tabcolsep\relax} @{}}
 \caption{Requisitos Funcionales de Find My Car}
-\label{tab:requisitos-funcionales}
-\begin{tabularx}{\textwidth}{@{}l p{4.2cm} X@{}}
+\label{tab:requisitos-funcionales} \\
 \toprule
 \textbf{Código} & \textbf{Requisito} & \textbf{Descripción detallada} \\
 \midrule
+\endfirsthead
+
+\multicolumn{3}{@{}l}{\textit{\tablename\ \thetable{} (continuación)}} \\[4pt]
+\toprule
+\textbf{Código} & \textbf{Requisito} & \textbf{Descripción detallada} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r@{}}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
 \textbf{RF-01} & Obtención de ubicación GPS & El sistema debe obtener las coordenadas de latitud y longitud del usuario con alta precisión mediante el sensor GPS. \\
 \addlinespace
 \textbf{RF-02} & Registro de estacionamiento & El usuario puede registrar un nuevo aparcamiento introduciendo la matrícula del vehículo, coordenadas GPS, notas adicionales y fotografía opcional. \\
@@ -40,9 +52,7 @@ Se identifican dos actores principales:
 \textbf{RF-09} & Liberación de plaza con «Deshacer» & El usuario puede eliminar un aparcamiento de la lista activa, contando con un aviso temporal (\textit{Snackbar}) para deshacer la acción si fue accidental. \\
 \addlinespace
 \textbf{RF-10} & Visualización y búsqueda en mapa & La aplicación muestra un mapa con la posición del usuario, los parkings cercanos y un buscador para filtrar zonas de aparcamiento por nombre. \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\end{longtable}
 
 \section{Requisitos no funcionales (RNF)}
 Los requisitos no funcionales definen los criterios de rendimiento, seguridad, usabilidad y compatibilidad de la aplicación:
