@@ -75,7 +75,7 @@ internal fun EmailVerificationScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "Te hemos enviado un enlace de verificación",
+            text = "Revisa tu correo",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
@@ -85,7 +85,7 @@ internal fun EmailVerificationScreen(
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "Hemos enviado un correo de confirmación a tu dirección:",
+            text = "Te hemos enviado un enlace de confirmación a tu dirección:",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -120,7 +120,7 @@ internal fun EmailVerificationScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "Abre el correo, pulsa el enlace de verificación y vuelve aquí para activar tu cuenta.",
+            text = "Pulsa el enlace para activar tu cuenta.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

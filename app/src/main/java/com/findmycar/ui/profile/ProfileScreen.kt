@@ -148,6 +148,23 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold
                     )
 
+                    OutlinedButton(
+                        onClick = {
+                            editName = userProfile.name
+                            showEditDialog = true
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Editar nombre")
+                    }
+
                     if (userProfile.username.isNotBlank()) {
                         Text(
                             text = "@${userProfile.username}",
@@ -215,22 +232,6 @@ fun ProfileScreen(
                         )
                     }
                 }
-            }
-
-            // Botón editar nombre
-            OutlinedButton(
-                onClick = {
-                    editName = userProfile.name
-                    showEditDialog = true
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Icon(Icons.Default.Edit, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Editar nombre")
             }
 
             // Botón cerrar sesión

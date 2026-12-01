@@ -1,5 +1,6 @@
 package com.findmycar.ui.auth
 
+import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -20,10 +21,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * ViewModel centralizado para el flujo de inicio de sesión, registro por correo electrónico,
- * verificación mediante enlace de Firebase, Google Sign-In y gestión del perfil.
- */
 class AuthViewModel(
     private val repository: AuthRepository
 ) : ViewModel() {
@@ -113,8 +110,6 @@ class AuthViewModel(
         }
     }
 
-    // --- Navegación entre Login y Registro ---
-
     fun switchMode(mode: AuthMode) {
         if (_uiState.value.isLoading) return
         _uiState.update {
@@ -133,8 +128,6 @@ class AuthViewModel(
             )
         }
     }
-
-    // --- Actualización y validación reactiva de campos ---
 
     fun updateEmail(value: String) {
         _uiState.update {
@@ -205,8 +198,6 @@ class AuthViewModel(
         it.copy(errorMessage = message, isLoading = false)
     }
 
-    // --- Inicio de sesión con correo electrónico y contraseña ---
-
     fun submitLogin() {
         val state = _uiState.value
         if (state.isLoading) return
@@ -245,8 +236,6 @@ class AuthViewModel(
             }
         }
     }
-
-    // --- Registro con correo electrónico y enlace de verificación ---
 
     fun submitRegistration() {
         val state = _uiState.value
@@ -312,8 +301,6 @@ class AuthViewModel(
         }
     }
 
-    // --- Verificación del enlace de correo electrónico ---
-
     fun checkEmailVerificationStatus() {
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
@@ -369,14 +356,27 @@ class AuthViewModel(
         }
     }
 
-    // --- Autenticación con Google (Credential Manager) ---
-
     fun handleGoogleIdToken(idToken: String) {
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
         viewModelScope.launch {
             try {
                 val (user, existingProfile) = repository.signInWithGoogleIdToken(idToken)
+                resolveAuthenticatedUser(user, existingProfile, isEmailVerified = true)
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoading = false, errorMessage = mapFirebaseError(e))
+                }
+            }
+        }
+    }
+
+    fun handleGoogleWebSignIn(activity: Activity) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+        viewModelScope.launch {
+            try {
+                val (user, existingProfile) = repository.signInWithGoogleWebFallback(activity)
                 resolveAuthenticatedUser(user, existingProfile, isEmailVerified = true)
             } catch (e: Exception) {
                 _uiState.update {
@@ -437,8 +437,6 @@ class AuthViewModel(
         }
     }
 
-    // --- Recuperación de contraseña ---
-
     fun sendPasswordReset(emailInput: String) {
         if (_uiState.value.isLoading) return
         val error = AuthValidator.getEmailError(emailInput)
@@ -464,8 +462,6 @@ class AuthViewModel(
             }
         }
     }
-
-    // --- Edición de nombre y cierre de sesión ---
 
     fun updateUserName(newName: String) {
         if (_uiState.value.isLoading) return

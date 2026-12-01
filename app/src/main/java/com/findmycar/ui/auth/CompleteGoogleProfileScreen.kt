@@ -34,9 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
-/**
- * Pantalla de completado de perfil cuando el usuario accede por primera vez con Google.
- */
 @Composable
 internal fun CompleteGoogleProfileScreen(
     email: String?,
@@ -94,7 +91,7 @@ internal fun CompleteGoogleProfileScreen(
                     leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) },
                     isError = uiState.usernameError != null,
                     supportingText = {
-                        Text(uiState.usernameError ?: "Entre 3 y 20 caracteres (letras, números, punto o guion bajo)")
+                        Text(uiState.usernameError ?: "")
                     },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

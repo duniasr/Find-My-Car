@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.findmycar.utils.GoogleSignInHelper
 import com.findmycar.utils.GoogleSignInHelper.findActivity
+import com.findmycar.utils.GoogleSignInOutcome
 import kotlinx.coroutines.launch
 
 @Composable
@@ -41,11 +42,17 @@ fun AuthScreen(
                 viewModel.setExternalError("No se pudo iniciar el acceso con Google desde este dispositivo.")
             } else {
                 coroutineScope.launch {
-                    val result = GoogleSignInHelper.requestGoogleIdToken(activity)
-                    result.onSuccess { idToken ->
-                        viewModel.handleGoogleIdToken(idToken)
-                    }.onFailure { error ->
-                        viewModel.setExternalError(error.message ?: "No se pudo iniciar sesión con Google.")
+                    when (val outcome = GoogleSignInHelper.requestGoogleSignIn(activity)) {
+                        is GoogleSignInOutcome.IdToken -> {
+                            viewModel.handleGoogleIdToken(outcome.token)
+                        }
+                        is GoogleSignInOutcome.NeedsWebOAuthFallback -> {
+                            viewModel.handleGoogleWebSignIn(activity)
+                        }
+                        is GoogleSignInOutcome.Cancelled -> Unit
+                        is GoogleSignInOutcome.Error -> {
+                            viewModel.setExternalError(outcome.message)
+                        }
                     }
                 }
             }

@@ -22,9 +22,6 @@ enum class AuthMode {
     REGISTER
 }
 
-/**
- * Estado inmutable de las pantallas de inicio de sesión, registro y verificación por correo.
- */
 data class AuthUiState(
     val authStatus: AuthStatus = AuthStatus.Loading,
     val mode: AuthMode = AuthMode.LOGIN,

@@ -91,7 +91,7 @@ internal fun RegisterScreen(
                     value = uiState.name,
                     onValueChange = onNameChange,
                     label = { Text("Nombre completo") },
-                    placeholder = { Text("Ej: Laura Herrera") },
+                    placeholder = { Text("Ej: John Doe") },
                     leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                     isError = uiState.nameError != null,
                     supportingText = uiState.nameError?.let { { Text(it) } },
@@ -107,8 +107,7 @@ internal fun RegisterScreen(
                     value = uiState.username,
                     onValueChange = onUsernameChange,
                     label = { Text("Nombre de usuario") },
-                    placeholder = { Text("Ej: laura_hn") },
-                    prefix = { Text("@") },
+                    placeholder = { Text("Ej: john_doe") },
                     leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) },
                     isError = uiState.usernameError != null,
                     supportingText = {

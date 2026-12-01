@@ -110,7 +110,7 @@ internal fun EmailField(
         value = value,
         onValueChange = onValueChange,
         label = { Text("Correo electrónico") },
-        placeholder = { Text("ejemplo@correo.com") },
+        placeholder = { Text("johndoe@correo.com") },
         leadingIcon = { Icon(imageVector = Icons.Default.Email, contentDescription = null) },
         isError = errorText != null,
         supportingText = errorText?.let { { Text(it) } },

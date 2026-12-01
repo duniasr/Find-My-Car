@@ -7,13 +7,26 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 
 /**
+ * Resultado del intento de inicio de sesión con Google mediante Credential Manager.
+ */
+sealed interface GoogleSignInOutcome {
+    data class IdToken(val token: String) : GoogleSignInOutcome
+    data object NeedsWebOAuthFallback : GoogleSignInOutcome
+    data object Cancelled : GoogleSignInOutcome
+    data class Error(val message: String) : GoogleSignInOutcome
+}
+
+/**
  * Utilidad para iniciar sesión con Google mediante Android Credential Manager.
- * Obtiene automáticamente `default_web_client_id` generado por `google-services.json`.
+ * Usa `GetSignInWithGoogleOption` para permitir elegir o añadir una cuenta de Google
+ * aunque el dispositivo no tenga ninguna configurada, con fallback automático a OAuth web.
  */
 object GoogleSignInHelper {
 
@@ -27,38 +40,27 @@ object GoogleSignInHelper {
     }
 
     /**
-     * Lanza el selector de cuentas de Google y devuelve el ID Token listo para Firebase Auth.
+     * Lanza el flujo nativo «Iniciar sesión con Google» y devuelve un ID Token
+     * o indica si debe abrirse el flujo web OAuth de Firebase como alternativa.
      */
-    suspend fun requestGoogleIdToken(activity: Activity): Result<String> {
+    suspend fun requestGoogleSignIn(activity: Activity): GoogleSignInOutcome {
         val webClientIdRes = activity.resources.getIdentifier(
             "default_web_client_id",
             "string",
             activity.packageName
         )
-        if (webClientIdRes == 0) {
-            return Result.failure(
-                IllegalStateException(
-                    "Falta configurar Google Sign-In en Firebase (no se encontró default_web_client_id en google-services.json)."
-                )
-            )
-        }
-
-        val webClientId = activity.getString(webClientIdRes)
+        val webClientId = if (webClientIdRes != 0) activity.getString(webClientIdRes) else ""
         if (webClientId.isBlank()) {
-            return Result.failure(
-                IllegalStateException("El Web Client ID de Google está vacío en google-services.json.")
-            )
+            // Si falta el Web Client ID local, probamos el flujo OAuth web gestionado por Firebase
+            return GoogleSignInOutcome.NeedsWebOAuthFallback
         }
 
         return try {
-            val googleIdOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(webClientId)
-                .setAutoSelectEnabled(false)
+            val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId)
                 .build()
 
             val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleIdOption)
+                .addCredentialOption(signInWithGoogleOption)
                 .build()
 
             val credentialManager = CredentialManager.create(activity)
@@ -69,23 +71,23 @@ object GoogleSignInHelper {
                 credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
             ) {
                 val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
-                Result.success(googleCredential.idToken)
+                GoogleSignInOutcome.IdToken(googleCredential.idToken)
             } else {
-                Result.failure(IllegalStateException("Tipo de credencial de Google no reconocido."))
+                GoogleSignInOutcome.NeedsWebOAuthFallback
             }
         } catch (_: GetCredentialCancellationException) {
-            Result.failure(IllegalStateException("Inicio de sesión con Google cancelado."))
+            GoogleSignInOutcome.Cancelled
         } catch (_: NoCredentialException) {
-            Result.failure(
-                IllegalStateException(
-                    "No se encontró ninguna cuenta de Google disponible en el dispositivo."
-                )
-            )
+            // Si el dispositivo/emulador no tiene cuenta ni permite añadirla vía Credential Manager,
+            // abrimos el inicio de sesión de Google en navegador seguro (Firebase OAuth).
+            GoogleSignInOutcome.NeedsWebOAuthFallback
+        } catch (_: GetCredentialUnsupportedException) {
+            GoogleSignInOutcome.NeedsWebOAuthFallback
+        } catch (_: GetCredentialProviderConfigurationException) {
+            GoogleSignInOutcome.NeedsWebOAuthFallback
         } catch (e: Exception) {
-            Result.failure(
-                IllegalStateException(
-                    e.localizedMessage ?: "No se pudo iniciar sesión con Google."
-                )
+            GoogleSignInOutcome.Error(
+                e.localizedMessage ?: "No se pudo iniciar sesión con Google."
             )
         }
     }

@@ -1,5 +1,6 @@
 package com.findmycar.data.repository
 
+import android.app.Activity
 import android.content.Context
 import com.findmycar.data.model.AuthMethod
 import com.findmycar.data.model.UserProfile
@@ -9,6 +10,7 @@ import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
@@ -16,10 +18,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
-/**
- * Repositorio de autenticación y perfil de usuario respaldado por Firebase Auth
- * (correo electrónico con enlace de verificación y Google Sign-In) y Cloud Firestore.
- */
 class AuthRepository(private val appContext: Context) {
 
     companion object {
@@ -62,10 +60,6 @@ class AuthRepository(private val appContext: Context) {
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
-    /**
-     * Reserva un nombre de usuario de forma atómica en la colección "usernames"
-     * una vez que el usuario ya está autenticado en Firebase Auth.
-     */
     private suspend fun reserveUsername(
         username: String,
         uid: String
@@ -114,10 +108,6 @@ class AuthRepository(private val appContext: Context) {
         user.updateProfile(request).await()
     }
 
-    /**
-     * Registra un usuario nuevo mediante correo y contraseña, reserva el @usuario de forma
-     * transaccional y envía el enlace real de verificación de Firebase.
-     */
     suspend fun registerWithEmail(
         email: String,
         password: String,
@@ -136,8 +126,6 @@ class AuthRepository(private val appContext: Context) {
         try {
             reserveUsername(normalizedUsername, user.uid)
         } catch (e: Exception) {
-            // Si el nombre de usuario ya estaba ocupado, borramos la cuenta recién creada
-            // para que el correo electrónico no quede bloqueado.
             runCatching { user.delete().await() }
             throw e
         }
@@ -158,9 +146,6 @@ class AuthRepository(private val appContext: Context) {
         return profile
     }
 
-    /**
-     * Inicia sesión con correo electrónico y contraseña y recarga el estado de verificación.
-     */
     suspend fun loginWithEmail(email: String, password: String): Pair<FirebaseUser, UserProfile?> {
         val normalizedEmail = AuthValidator.normalizeEmail(email)
         val authResult = requireAuth()
@@ -178,10 +163,6 @@ class AuthRepository(private val appContext: Context) {
         }
         return user to profile
     }
-
-    /**
-     * Autentica al usuario mediante Google Sign-In (Credential Manager ID Token).
-     */
     suspend fun signInWithGoogleIdToken(idToken: String): Pair<FirebaseUser, UserProfile?> {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
         val authResult = requireAuth().signInWithCredential(credential).await()
@@ -191,10 +172,19 @@ class AuthRepository(private val appContext: Context) {
         return user to existingProfile
     }
 
-    /**
-     * Completa el registro de una cuenta verificada con Google reservando el @usuario,
-     * enlazando la contraseña elegida y guardando el perfil en Firestore.
-     */
+    suspend fun signInWithGoogleWebFallback(activity: Activity): Pair<FirebaseUser, UserProfile?> {
+        val provider = OAuthProvider.newBuilder("google.com")
+            .addCustomParameter("prompt", "select_account")
+            .build()
+        val authResult = requireAuth()
+            .startActivityForSignInWithProvider(activity, provider)
+            .await()
+        val user = authResult.user
+            ?: throw IllegalStateException("No se pudo autenticar con Google.")
+        val existingProfile = getUserProfile(user.uid)
+        return user to existingProfile
+    }
+
     suspend fun completeGoogleRegistration(
         name: String,
         username: String,
@@ -236,9 +226,6 @@ class AuthRepository(private val appContext: Context) {
         user.sendEmailVerification().await()
     }
 
-    /**
-     * Recarga el usuario en Firebase Auth y comprueba si ya confirmó el enlace enviado a su correo.
-     */
     suspend fun reloadAndCheckEmailVerified(): Pair<Boolean, UserProfile?> {
         val user = requireAuth().currentUser ?: return false to null
         user.reload().await()
