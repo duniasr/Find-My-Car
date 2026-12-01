@@ -52,6 +52,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun FindMyCarApp() {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.MAP) }
+    val context = LocalContext.current
+
+    val parkCarViewModel: ParkCarViewModel = if (LocalInspectionMode.current) {
+        viewModel()
+    } else {
+        viewModel(factory = ParkCarViewModel.provideFactory(context))
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -74,15 +81,20 @@ fun FindMyCarApp() {
         }
     ) { innerPadding ->
         when (currentDestination) {
-            AppDestinations.MAP -> MapScreen(modifier = Modifier.padding(innerPadding))
+            AppDestinations.MAP -> {
+                MapScreen(
+                    modifier = Modifier.padding(innerPadding),
+                    onNavigateToPark = { lat, lng, spotName ->
+                        parkCarViewModel.updateLocation(lat, lng)
+                        parkCarViewModel.updateNotes("Aparcado en: $spotName")
+                        currentDestination = AppDestinations.PARK
+                    }
+                )
+            }
             AppDestinations.PARK -> {
                 if (LocalInspectionMode.current) {
                     PlaceholderScreen("Registrar aparcamiento (Vista previa)", modifier = Modifier.padding(innerPadding))
                 } else {
-                    val context = LocalContext.current
-                    val parkCarViewModel: ParkCarViewModel = viewModel(
-                        factory = ParkCarViewModel.provideFactory(context)
-                    )
                     ParkCarScreen(
                         viewModel = parkCarViewModel,
                         modifier = Modifier.padding(innerPadding)
@@ -93,7 +105,6 @@ fun FindMyCarApp() {
                 if (LocalInspectionMode.current) {
                     PlaceholderScreen("Mis coches aparcados (Vista previa)", modifier = Modifier.padding(innerPadding))
                 } else {
-                    val context = LocalContext.current
                     val myCarsViewModel: MyCarsViewModel = viewModel(
                         factory = MyCarsViewModel.provideFactory(context)
                     )
