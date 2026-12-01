@@ -44,7 +44,7 @@ class ParkCarViewModelTest {
         assertEquals(60, state.parkingDurationMinutes)
         assertEquals(15, state.advanceNoticeMinutes)
         assertFalse(state.isSaving)
-        assertFalse(state.saveSuccess)
+        assertNull(state.userMessage)
     }
 
     @Test
@@ -98,7 +98,7 @@ class ParkCarViewModelTest {
         viewModel.saveParkedCar()
 
         assertEquals(0, fakeDao.savedCars.size)
-        assertFalse(viewModel.uiState.value.saveSuccess)
+        assertNull(viewModel.uiState.value.userMessage)
         assertFalse(viewModel.uiState.value.isSaving)
     }
 
@@ -109,7 +109,7 @@ class ParkCarViewModelTest {
         viewModel.saveParkedCar()
 
         assertEquals(0, fakeDao.savedCars.size)
-        assertFalse(viewModel.uiState.value.saveSuccess)
+        assertNull(viewModel.uiState.value.userMessage)
         assertFalse(viewModel.uiState.value.isSaving)
     }
 
@@ -138,7 +138,7 @@ class ParkCarViewModelTest {
         assertNull(saved.parkingMeterExpiryTimestamp)
 
         val state = viewModel.uiState.value
-        assertTrue(state.saveSuccess)
+        assertNotNull(state.userMessage)
         assertFalse(state.isSaving)
         assertEquals("", state.carName)
         assertNull(state.photoUri)
@@ -180,15 +180,15 @@ class ParkCarViewModelTest {
     }
 
     @Test
-    fun resetSaveSuccess_resetsFlagToFalse() = runTest {
+    fun onUserMessageShown_resetsMessageToNull() = runTest {
         viewModel.updateCarName("1234BCD")
         viewModel.updateLocation(40.416775, -3.703790)
         viewModel.saveParkedCar()
 
-        assertTrue(viewModel.uiState.value.saveSuccess)
+        assertNotNull(viewModel.uiState.value.userMessage)
 
-        viewModel.resetSaveSuccess()
+        viewModel.onUserMessageShown()
 
-        assertFalse(viewModel.uiState.value.saveSuccess)
+        assertNull(viewModel.uiState.value.userMessage)
     }
 }

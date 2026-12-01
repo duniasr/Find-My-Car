@@ -11,12 +11,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,11 +32,16 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.findmycar.data.model.UserProfile
+import com.findmycar.ui.auth.AuthScreen
+import com.findmycar.ui.auth.AuthStatus
+import com.findmycar.ui.auth.AuthViewModel
 import com.findmycar.ui.map.MapScreen
 import com.findmycar.ui.mycars.MyCarsScreen
 import com.findmycar.ui.mycars.MyCarsViewModel
 import com.findmycar.ui.park.ParkCarScreen
 import com.findmycar.ui.park.ParkCarViewModel
+import com.findmycar.ui.profile.ProfileScreen
 import com.findmycar.ui.theme.FindMyCarTheme
 
 class MainActivity : ComponentActivity() {
@@ -51,6 +59,52 @@ class MainActivity : ComponentActivity() {
 @PreviewScreenSizes
 @Composable
 fun FindMyCarApp() {
+    val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
+
+    if (isPreview) {
+        AuthenticatedAppScaffold(
+            userProfile = UserProfile(name = "Usuario Demo", username = "demo"),
+            authViewModel = null
+        )
+        return
+    }
+
+    val authViewModel: AuthViewModel = viewModel(
+        factory = AuthViewModel.provideFactory(context)
+    )
+    val authUiState by authViewModel.uiState.collectAsState()
+
+    when (val status = authUiState.authStatus) {
+        is AuthStatus.Loading -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+
+        is AuthStatus.Unauthenticated,
+        is AuthStatus.NeedsEmailVerification,
+        is AuthStatus.NeedsProfileCompletion -> {
+            AuthScreen(viewModel = authViewModel)
+        }
+
+        is AuthStatus.Authenticated -> {
+            AuthenticatedAppScaffold(
+                userProfile = status.userProfile,
+                authViewModel = authViewModel
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedAppScaffold(
+    userProfile: UserProfile,
+    authViewModel: AuthViewModel?
+) {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.MAP) }
     val context = LocalContext.current
 
@@ -114,6 +168,17 @@ fun FindMyCarApp() {
                     )
                 }
             }
+            AppDestinations.PROFILE -> {
+                if (LocalInspectionMode.current || authViewModel == null) {
+                    PlaceholderScreen("Mi perfil (Vista previa)", modifier = Modifier.padding(innerPadding))
+                } else {
+                    ProfileScreen(
+                        userProfile = userProfile,
+                        authViewModel = authViewModel,
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
+            }
         }
     }
 }
@@ -125,6 +190,7 @@ enum class AppDestinations(
     MAP("Mapa", Icons.Default.Map),
     PARK("Aparcar", Icons.Default.LocalParking),
     MY_CARS("Mis plazas", Icons.Default.DirectionsCar),
+    PROFILE("Perfil", Icons.Default.Person),
 }
 
 @Composable
