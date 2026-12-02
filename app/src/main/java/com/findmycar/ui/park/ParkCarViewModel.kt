@@ -1,15 +1,17 @@
 package com.findmycar.ui.park
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.findmycar.data.local.AppDatabase
+import com.findmycar.data.remote.FirestoreParkedCarDataSource
 import com.findmycar.data.repository.ParkCarRepository
 import com.findmycar.utils.LicensePlateValidator
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -39,19 +41,26 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         observeRecentPlates()
     }
 
-    /**
-     * Carga las matrículas recientes para ofrecer atajos rápidos al usuario (Reglas 2 y 8).
-     */
     private fun observeRecentPlates() {
         viewModelScope.launch {
-            repository.getAllParkedCars().collect { cars ->
-                val plates = cars
-                    .map { LicensePlateValidator.normalize(it.carName) }
-                    .filter { LicensePlateValidator.isValid(it) }
-                    .distinct()
-                    .take(5)
-                _uiState.update { it.copy(recentPlates = plates) }
-            }
+            repository.getAllParkedCars()
+                .retryWhen { _, attempt ->
+                    if (attempt < 5) {
+                        delay(1500L * (attempt + 1))
+                        true
+                    } else {
+                        false
+                    }
+                }
+                .catch { }
+                .collect { cars ->
+                    val plates = cars
+                        .map { LicensePlateValidator.normalize(it.carName) }
+                        .filter { LicensePlateValidator.isValid(it) }
+                        .distinct()
+                        .take(5)
+                    _uiState.update { it.copy(recentPlates = plates) }
+                }
         }
     }
 
@@ -107,9 +116,10 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
     }
 
     fun saveParkedCar(
-        onCarSaved: ((carId: Long, carName: String, expiryTimestamp: Long?, advanceMinutes: Int) -> Unit)? = null
+        onCarSaved: ((spotId: String, carName: String, expiryTimestamp: Long?, advanceMinutes: Int) -> Unit)? = null
     ) {
         val currentState = _uiState.value
+        if (currentState.isSaving) return
 
         if (!LicensePlateValidator.isValid(currentState.carName) || currentState.latitude == null || currentState.longitude == null) {
             _uiState.update {
@@ -121,47 +131,56 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         _uiState.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            val expiryTimestamp = if (currentState.hasParkingMeter) {
-                now + (currentState.parkingDurationMinutes * 60 * 1000L)
-            } else {
-                null
-            }
+            try {
+                val now = System.currentTimeMillis()
+                val expiryTimestamp = if (currentState.hasParkingMeter) {
+                    now + (currentState.parkingDurationMinutes * 60 * 1000L)
+                } else {
+                    null
+                }
 
-            val normalizedName = LicensePlateValidator.normalize(currentState.carName)
+                val normalizedName = LicensePlateValidator.normalize(currentState.carName)
 
-            val carId = repository.saveParkedCar(
-                carName = normalizedName,
-                latitude = currentState.latitude,
-                longitude = currentState.longitude,
-                photoUri = currentState.photoUri,
-                notes = currentState.notes,
-                parkingMeterDurationMinutes = if (currentState.hasParkingMeter) currentState.parkingDurationMinutes else null,
-                parkingMeterExpiryTimestamp = expiryTimestamp
-            )
-
-            if (currentState.hasParkingMeter) {
-                onCarSaved?.invoke(
-                    carId,
-                    normalizedName,
-                    expiryTimestamp,
-                    currentState.advanceNoticeMinutes
+                val spotId = repository.saveParkedCar(
+                    carName = normalizedName,
+                    latitude = currentState.latitude,
+                    longitude = currentState.longitude,
+                    photoUri = currentState.photoUri,
+                    notes = currentState.notes,
+                    parkingMeterDurationMinutes = if (currentState.hasParkingMeter) currentState.parkingDurationMinutes else null,
+                    parkingMeterExpiryTimestamp = expiryTimestamp
                 )
-            }
 
-            _uiState.update {
-                it.copy(
-                    isSaving = false,
-                    userMessage = "¡Aparcamiento registrado con éxito!",
-                    carName = "",
-                    isLicensePlateValid = false,
-                    licensePlateError = null,
-                    photoUri = null,
-                    notes = "",
-                    hasParkingMeter = false,
-                    parkingDurationMinutes = 60,
-                    advanceNoticeMinutes = 15
-                )
+                if (currentState.hasParkingMeter) {
+                    onCarSaved?.invoke(
+                        spotId,
+                        normalizedName,
+                        expiryTimestamp,
+                        currentState.advanceNoticeMinutes
+                    )
+                }
+
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        userMessage = "¡Aparcamiento registrado con éxito!",
+                        carName = "",
+                        isLicensePlateValid = false,
+                        licensePlateError = null,
+                        photoUri = null,
+                        notes = "",
+                        hasParkingMeter = false,
+                        parkingDurationMinutes = 60,
+                        advanceNoticeMinutes = 15
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        userMessage = "No se pudo guardar la plaza en la nube. Inténtalo de nuevo."
+                    )
+                }
             }
         }
     }
@@ -175,11 +194,10 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
     }
 
     companion object {
-        fun provideFactory(context: Context): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+        fun provideFactory(userId: String): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                val db = AppDatabase.getInstance(context)
-                val repository = ParkCarRepository(db.parkedCarDao())
+                val repository = ParkCarRepository(FirestoreParkedCarDataSource(userId))
                 return ParkCarViewModel(repository) as T
             }
         }

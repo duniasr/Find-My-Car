@@ -105,13 +105,15 @@ private fun AuthenticatedAppScaffold(
     userProfile: UserProfile,
     authViewModel: AuthViewModel?
 ) {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.MAP) }
-    val context = LocalContext.current
+    var currentDestination by rememberSaveable(userProfile.uid) { mutableStateOf(AppDestinations.MAP) }
 
     val parkCarViewModel: ParkCarViewModel = if (LocalInspectionMode.current) {
         viewModel()
     } else {
-        viewModel(factory = ParkCarViewModel.provideFactory(context))
+        viewModel(
+            key = "park_${userProfile.uid}",
+            factory = ParkCarViewModel.provideFactory(userProfile.uid)
+        )
     }
 
     Scaffold(
@@ -160,7 +162,8 @@ private fun AuthenticatedAppScaffold(
                     PlaceholderScreen("Mis coches aparcados (Vista previa)", modifier = Modifier.padding(innerPadding))
                 } else {
                     val myCarsViewModel: MyCarsViewModel = viewModel(
-                        factory = MyCarsViewModel.provideFactory(context)
+                        key = "my_cars_${userProfile.uid}",
+                        factory = MyCarsViewModel.provideFactory(userProfile.uid)
                     )
                     MyCarsScreen(
                         viewModel = myCarsViewModel,

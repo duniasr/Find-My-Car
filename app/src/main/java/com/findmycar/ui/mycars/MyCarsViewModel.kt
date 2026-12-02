@@ -1,24 +1,21 @@
 package com.findmycar.ui.mycars
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.findmycar.data.local.AppDatabase
-import com.findmycar.data.local.ParkedCarEntity
+import com.findmycar.data.model.ParkedCar
+import com.findmycar.data.remote.FirestoreParkedCarDataSource
 import com.findmycar.data.repository.ParkCarRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * ViewModel para la gestión de la pantalla de estado de coches aparcados y regreso (Funcionalidad 3).
- * Sigue la arquitectura MVVM, exponiendo un StateFlow reactivo hacia la UI y coordinando las operaciones
- * con la capa de datos (Repository).
- */
 class MyCarsViewModel(
     private val repository: ParkCarRepository
 ) : ViewModel() {
@@ -30,18 +27,22 @@ class MyCarsViewModel(
         observeParkedCars()
     }
 
-    /**
-     * Se suscribe reactivamente a la lista de coches aparcados desde la base de datos Room.
-     * Cualquier inserción o borrado emitirá una nueva lista y actualizará el estado de la UI.
-     */
     private fun observeParkedCars() {
         viewModelScope.launch {
             repository.getAllParkedCars()
+                .retryWhen { _, attempt ->
+                    if (attempt < 5) {
+                        delay((1500L * (attempt + 1)).milliseconds)
+                        true
+                    } else {
+                        false
+                    }
+                }
                 .catch {
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
-                            userMessage = "Error al consultar los vehículos aparcados"
+                            userMessage = "Error al consultar tus plazas guardadas"
                         )
                     }
                 }
@@ -56,38 +57,39 @@ class MyCarsViewModel(
         }
     }
 
-    /**
-     * Inicia el diálogo de confirmación para liberar la plaza del vehículo.
-     */
-    fun onDeleteCarRequested(car: ParkedCarEntity) {
+    fun onDeleteCarRequested(car: ParkedCar) {
         _uiState.update { it.copy(carToDelete = car) }
     }
 
-    /**
-     * Cierra el diálogo de confirmación sin realizar ninguna acción.
-     */
     fun onDismissDeleteDialog() {
         _uiState.update { it.copy(carToDelete = null) }
     }
 
-    /**
-     * Confirma la liberación de la plaza y elimina el vehículo de la base de datos persistente.
-     */
     fun onConfirmDeleteCar() {
         val car = _uiState.value.carToDelete ?: return
+        _uiState.update { state ->
+            state.copy(
+                carToDelete = null,
+                parkedCars = state.parkedCars.filterNot { it.id == car.id }
+            )
+        }
         viewModelScope.launch {
             try {
                 repository.deleteParkedCar(car.id)
-                _uiState.update {
-                    it.copy(
-                        carToDelete = null,
+                _uiState.update { state ->
+                    state.copy(
+                        parkedCars = state.parkedCars.filterNot { it.id == car.id },
                         lastDeletedCar = car,
                         userMessage = "Plaza de \"${car.carName}\" liberada"
                     )
                 }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
+            } catch (_: Exception) {
+                _uiState.update { state ->
+                    val restored = (state.parkedCars + car)
+                        .distinctBy { it.id }
+                        .sortedByDescending { it.timestamp }
+                    state.copy(
+                        parkedCars = restored,
                         carToDelete = null,
                         lastDeletedCar = null,
                         userMessage = "No se pudo liberar la plaza. Inténtalo de nuevo."
@@ -97,21 +99,22 @@ class MyCarsViewModel(
         }
     }
 
-    /**
-     * Restaura el último coche liberado cuando el usuario pulsa "Deshacer" en el Snackbar.
-     */
     fun onUndoDeleteCar() {
         val carToRestore = _uiState.value.lastDeletedCar ?: return
         viewModelScope.launch {
             try {
                 repository.restoreParkedCar(carToRestore)
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    val restored = (state.parkedCars + carToRestore)
+                        .distinctBy { it.id }
+                        .sortedByDescending { it.timestamp }
+                    state.copy(
+                        parkedCars = restored,
                         lastDeletedCar = null,
                         userMessage = "Plaza de \"${carToRestore.carName}\" restaurada"
                     )
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         lastDeletedCar = null,
@@ -122,26 +125,19 @@ class MyCarsViewModel(
         }
     }
 
-    /**
-     * Muestra un mensaje informativo temporal al usuario (sin acción de deshacer).
-     */
     fun showMessage(message: String) {
         _uiState.update { it.copy(lastDeletedCar = null, userMessage = message) }
     }
 
-    /**
-     * Limpia el mensaje informativo tras haber sido procesado o mostrado al usuario.
-     */
     fun onUserMessageShown() {
         _uiState.update { it.copy(userMessage = null, lastDeletedCar = null) }
     }
 
     companion object {
-        fun provideFactory(context: Context): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+        fun provideFactory(userId: String): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                val db = AppDatabase.getInstance(context)
-                val repository = ParkCarRepository(db.parkedCarDao())
+                val repository = ParkCarRepository(FirestoreParkedCarDataSource(userId))
                 return MyCarsViewModel(repository) as T
             }
         }

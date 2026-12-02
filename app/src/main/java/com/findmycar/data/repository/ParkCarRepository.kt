@@ -1,10 +1,13 @@
 package com.findmycar.data.repository
 
-import com.findmycar.data.local.ParkedCarEntity
-import com.findmycar.data.local.dao.ParkedCarDao
+import com.findmycar.data.model.ParkedCar
+import com.findmycar.data.remote.ParkedCarDataSource
 import kotlinx.coroutines.flow.Flow
 
-class ParkCarRepository(private val parkedCarDao: ParkedCarDao) {
+/**
+ * Repositorio para gestionar las plazas aparcadas del usuario autenticado.
+ */
+class ParkCarRepository(private val dataSource: ParkedCarDataSource) {
 
     suspend fun saveParkedCar(
         carName: String,
@@ -14,8 +17,8 @@ class ParkCarRepository(private val parkedCarDao: ParkedCarDao) {
         notes: String,
         parkingMeterDurationMinutes: Int? = null,
         parkingMeterExpiryTimestamp: Long? = null
-    ): Long {
-        val parkedCar = ParkedCarEntity(
+    ): String {
+        val parkedCar = ParkedCar(
             carName = carName,
             latitude = latitude,
             longitude = longitude,
@@ -25,18 +28,21 @@ class ParkCarRepository(private val parkedCarDao: ParkedCarDao) {
             parkingMeterDurationMinutes = parkingMeterDurationMinutes,
             parkingMeterExpiryTimestamp = parkingMeterExpiryTimestamp
         )
-        return parkedCarDao.insertParkedCar(parkedCar)
+        return dataSource.insertParkedCar(parkedCar)
     }
 
-    fun getAllParkedCars(): Flow<List<ParkedCarEntity>> {
-        return parkedCarDao.getAllParkedCars()
+    fun getAllParkedCars(): Flow<List<ParkedCar>> {
+        return dataSource.getAllParkedCars()
     }
 
-    suspend fun deleteParkedCar(id: Int) {
-        parkedCarDao.deleteParkedCar(id)
+    suspend fun deleteParkedCar(id: String) {
+        dataSource.deleteParkedCar(id)
     }
 
-    suspend fun restoreParkedCar(parkedCar: ParkedCarEntity): Long {
-        return parkedCarDao.insertParkedCar(parkedCar)
+    /**
+     * Restaura una plaza previamente liberada (por ejemplo, al pulsar «Deshacer»).
+     */
+    suspend fun restoreParkedCar(parkedCar: ParkedCar): String {
+        return dataSource.insertParkedCar(parkedCar)
     }
 }

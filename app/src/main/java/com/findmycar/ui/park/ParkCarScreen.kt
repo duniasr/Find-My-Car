@@ -541,11 +541,11 @@ fun ParkCarScreen(
 
         Button(
             onClick = {
-                viewModel.saveParkedCar { carId, carName, expiryTimestamp, advanceMinutes ->
+                viewModel.saveParkedCar { spotId, carName, expiryTimestamp, advanceMinutes ->
                     if (expiryTimestamp != null) {
                         ParkingAlarmScheduler.scheduleParkingAlarm(
                             context = context,
-                            carId = carId.toInt(),
+                            carId = spotId.hashCode(),
                             carName = carName,
                             expiryTimestamp = expiryTimestamp,
                             advanceMinutes = advanceMinutes

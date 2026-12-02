@@ -1,18 +1,17 @@
 package com.findmycar.ui.park
 
-import com.findmycar.data.local.FakeParkedCarDao
+import com.findmycar.data.remote.FakeParkedCarDataSource
 import com.findmycar.data.repository.ParkCarRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ParkCarViewModelTest {
@@ -20,14 +19,14 @@ class ParkCarViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private lateinit var fakeDao: FakeParkedCarDao
+    private lateinit var fakeDataSource: FakeParkedCarDataSource
     private lateinit var repository: ParkCarRepository
     private lateinit var viewModel: ParkCarViewModel
 
     @Before
     fun setUp() {
-        fakeDao = FakeParkedCarDao()
-        repository = ParkCarRepository(fakeDao)
+        fakeDataSource = FakeParkedCarDataSource()
+        repository = ParkCarRepository(fakeDataSource)
         viewModel = ParkCarViewModel(repository)
     }
 
@@ -93,22 +92,22 @@ class ParkCarViewModelTest {
     @Test
     fun saveParkedCar_whenCarNameIsBlank_doesNotSave() = runTest {
         viewModel.updateLocation(40.416775, -3.703790)
-        viewModel.updateCarName("   ") // Nombre en blanco
+        viewModel.updateCarName("   ")
 
         viewModel.saveParkedCar()
 
-        assertEquals(0, fakeDao.savedCars.size)
+        assertEquals(0, fakeDataSource.savedCars.size)
         assertNull(viewModel.uiState.value.userMessage)
         assertFalse(viewModel.uiState.value.isSaving)
     }
 
     @Test
     fun saveParkedCar_whenLatitudeIsNull_doesNotSave() = runTest {
-        viewModel.updateCarName("Ford Focus")
+        viewModel.updateCarName("1234BCD")
 
         viewModel.saveParkedCar()
 
-        assertEquals(0, fakeDao.savedCars.size)
+        assertEquals(0, fakeDataSource.savedCars.size)
         assertNull(viewModel.uiState.value.userMessage)
         assertFalse(viewModel.uiState.value.isSaving)
     }
@@ -128,8 +127,8 @@ class ParkCarViewModelTest {
 
         viewModel.saveParkedCar()
 
-        assertEquals(1, fakeDao.savedCars.size)
-        val saved = fakeDao.savedCars.first()
+        assertEquals(1, fakeDataSource.savedCars.size)
+        val saved = fakeDataSource.savedCars.first()
         assertEquals(carName, saved.carName)
         assertEquals(lat, saved.latitude, 0.0001)
         assertEquals(lng, saved.longitude, 0.0001)
@@ -158,23 +157,23 @@ class ParkCarViewModelTest {
         viewModel.updateAdvanceNoticeMinutes(10)
 
         var callbackFired = false
-        var savedCarId = 0L
+        var savedSpotId = ""
         var savedExpiry: Long? = null
         var savedAdvance = 0
 
         viewModel.saveParkedCar { id, _, expiry, advance ->
             callbackFired = true
-            savedCarId = id
+            savedSpotId = id
             savedExpiry = expiry
             savedAdvance = advance
         }
 
         assertTrue(callbackFired)
-        assertEquals(1L, savedCarId)
+        assertEquals("spot_1", savedSpotId)
         assertEquals(10, savedAdvance)
         assertNotNull(savedExpiry)
 
-        val saved = fakeDao.savedCars.first()
+        val saved = fakeDataSource.savedCars.first()
         assertEquals(90, saved.parkingMeterDurationMinutes)
         assertEquals(savedExpiry, saved.parkingMeterExpiryTimestamp)
     }

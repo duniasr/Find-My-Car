@@ -1,6 +1,6 @@
 package com.findmycar.data.repository
 
-import com.findmycar.data.local.FakeParkedCarDao
+import com.findmycar.data.remote.FakeParkedCarDataSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -8,23 +8,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-
 class ParkCarRepositoryTest {
 
-    private lateinit var fakeDao: FakeParkedCarDao
+    private lateinit var fakeDataSource: FakeParkedCarDataSource
     private lateinit var repository: ParkCarRepository
 
     @Before
     fun setUp() {
-        fakeDao = FakeParkedCarDao()
-        repository = ParkCarRepository(fakeDao)
+        fakeDataSource = FakeParkedCarDataSource()
+        repository = ParkCarRepository(fakeDataSource)
     }
 
     @Test
-    fun saveParkedCar_insertsEntityIntoDaoWithTimestamp() = runTest {
+    fun saveParkedCar_insertsSpotIntoDataSourceWithTimestamp() = runTest {
         val beforeTime = System.currentTimeMillis()
-        repository.saveParkedCar(
-            carName = "Toyota Yaris",
+        val id = repository.saveParkedCar(
+            carName = "1234BCD",
             latitude = 40.4168,
             longitude = -3.7038,
             photoUri = "content://photo.jpg",
@@ -32,9 +31,10 @@ class ParkCarRepositoryTest {
         )
         val afterTime = System.currentTimeMillis()
 
-        assertEquals(1, fakeDao.savedCars.size)
-        val car = fakeDao.savedCars.first()
-        assertEquals("Toyota Yaris", car.carName)
+        assertEquals("spot_1", id)
+        assertEquals(1, fakeDataSource.savedCars.size)
+        val car = fakeDataSource.savedCars.first()
+        assertEquals("1234BCD", car.carName)
         assertEquals(40.4168, car.latitude, 0.0001)
         assertEquals(-3.7038, car.longitude, 0.0001)
         assertEquals("content://photo.jpg", car.photoUri)
@@ -43,24 +43,28 @@ class ParkCarRepositoryTest {
     }
 
     @Test
-    fun getAllParkedCars_returnsEmittedListFromDao() = runTest {
-        repository.saveParkedCar("Coche 1", 40.0, -3.0, null, "")
-        repository.saveParkedCar("Coche 2", 41.0, -4.0, null, "")
+    fun getAllParkedCars_returnsEmittedListFromDataSource() = runTest {
+        repository.saveParkedCar("1234BCD", 40.0, -3.0, null, "")
+        repository.saveParkedCar("5678FGH", 41.0, -4.0, null, "")
 
         val list = repository.getAllParkedCars().first()
         assertEquals(2, list.size)
-        assertEquals("Coche 1", list[0].carName)
-        assertEquals("Coche 2", list[1].carName)
+        assertEquals("1234BCD", list[0].carName)
+        assertEquals("5678FGH", list[1].carName)
     }
 
     @Test
-    fun deleteParkedCar_callsDaoDelete() = runTest {
-        repository.saveParkedCar("Coche 1", 40.0, -3.0, null, "")
-        val carId = fakeDao.savedCars.first().id
-        repository.deleteParkedCar(carId)
+    fun deleteAndRestoreParkedCar_worksWithSameId() = runTest {
+        repository.saveParkedCar("1234BCD", 40.0, -3.0, null, "")
+        val saved = fakeDataSource.savedCars.first()
+        repository.deleteParkedCar(saved.id)
 
-        val list = repository.getAllParkedCars().first()
-        assertEquals(0, list.size)
+        assertEquals(0, repository.getAllParkedCars().first().size)
+
+        repository.restoreParkedCar(saved)
+        val restoredList = repository.getAllParkedCars().first()
+        assertEquals(1, restoredList.size)
+        assertEquals(saved.id, restoredList.first().id)
     }
 
     @Test
@@ -76,8 +80,8 @@ class ParkCarRepositoryTest {
             parkingMeterExpiryTimestamp = expiry
         )
 
-        assertEquals(1L, id)
-        val car = fakeDao.savedCars.first()
+        assertEquals("spot_1", id)
+        val car = fakeDataSource.savedCars.first()
         assertEquals(60, car.parkingMeterDurationMinutes)
         assertEquals(expiry, car.parkingMeterExpiryTimestamp)
     }

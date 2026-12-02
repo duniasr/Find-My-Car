@@ -68,7 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.findmycar.data.local.ParkedCarEntity
+import com.findmycar.data.model.ParkedCar
 import com.findmycar.ui.components.StatusCardComponent
 import com.findmycar.ui.theme.FindMyCarTheme
 import com.findmycar.utils.DateTimeUtils
@@ -79,10 +79,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Pantalla principal de la Funcionalidad 3: Estado de vehículos aparcados y regreso.
- * Sigue el patrón MVVM + Clean Architecture y Jetpack Compose Material 3.
- */
 @Composable
 fun MyCarsScreen(
     viewModel: MyCarsViewModel,
@@ -92,7 +88,6 @@ fun MyCarsScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Retroalimentación informativa accesible con opción de "Deshacer" (Reglas 3 y 6 de Shneiderman)
     LaunchedEffect(uiState.userMessage) {
         val message = uiState.userMessage ?: return@LaunchedEffect
         val canUndo = uiState.lastDeletedCar != null
@@ -151,12 +146,11 @@ fun MyCarsScreen(
         )
     }
 
-    // Diálogo de confirmación para liberar la plaza
     uiState.carToDelete?.let { car ->
         DeleteCarConfirmationDialog(
             carName = car.carName,
             onConfirm = {
-                ParkingAlarmScheduler.cancelParkingAlarm(context, car.id)
+                ParkingAlarmScheduler.cancelParkingAlarm(context, car.alarmRequestCode())
                 viewModel.onConfirmDeleteCar()
             },
             onDismiss = { viewModel.onDismissDeleteDialog() }
@@ -164,16 +158,13 @@ fun MyCarsScreen(
     }
 }
 
-/**
- * Contenido desacoplado del estado para facilitar tests y Compose Previews.
- */
 @Composable
 fun MyCarsContent(
     uiState: MyCarsUiState,
-    onNavigateToCar: (ParkedCarEntity) -> Unit,
-    onDeleteCarClick: (ParkedCarEntity) -> Unit,
-    onShareCar: (ParkedCarEntity) -> Unit,
-    onCopyLink: (ParkedCarEntity) -> Unit,
+    onNavigateToCar: (ParkedCar) -> Unit,
+    onDeleteCarClick: (ParkedCar) -> Unit,
+    onShareCar: (ParkedCar) -> Unit,
+    onCopyLink: (ParkedCar) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -181,7 +172,6 @@ fun MyCarsContent(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // Encabezado de la pantalla
         Text(
             text = "Mis coches aparcados",
             style = MaterialTheme.typography.headlineMedium,
@@ -192,7 +182,6 @@ fun MyCarsContent(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Componente de estado informativo
         val statusMessage = when {
             uiState.isLoading -> "Actualizando el estado de tus vehículos..."
             uiState.parkedCars.isEmpty() -> "No tienes ningún vehículo aparcado actualmente."
@@ -203,7 +192,6 @@ fun MyCarsContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Cuerpo condicional según el estado
         when {
             uiState.isLoading -> {
                 Box(
@@ -256,12 +244,9 @@ fun MyCarsContent(
     }
 }
 
-/**
- * Tarjeta individual que muestra el estado y detalles de un coche aparcado.
- */
 @Composable
 fun ParkedCarCard(
-    car: ParkedCarEntity,
+    car: ParkedCar,
     onNavigateClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -281,7 +266,6 @@ fun ParkedCarCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Fila superior: Nombre del coche y chip de estado relativo
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -327,7 +311,6 @@ fun ParkedCarCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Información de fecha y hora exacta
             val formattedDate = DateTimeUtils.formatDateTime(car.timestamp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -351,7 +334,6 @@ fun ParkedCarCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Información de coordenadas GPS
             val latFormatted = "%.5f".format(car.latitude)
             val lngFormatted = "%.5f".format(car.longitude)
             Row(
@@ -374,7 +356,6 @@ fun ParkedCarCard(
                 )
             }
 
-            // Imagen de la plaza de aparcamiento si está disponible
             if (!car.photoUri.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 AsyncImage(
@@ -388,7 +369,6 @@ fun ParkedCarCard(
                 )
             }
 
-            // Notas o referencias adicionales si existen
             if (car.notes.isNotBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
@@ -422,7 +402,6 @@ fun ParkedCarCard(
                 }
             }
 
-            // Estado del ticket de parquímetro / Zona azul
             if (car.parkingMeterExpiryTimestamp != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 val now = System.currentTimeMillis()
@@ -504,7 +483,6 @@ fun ParkedCarCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Botones de acción: Navegar de regreso y Liberar plaza
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -597,9 +575,6 @@ fun ParkedCarCard(
     }
 }
 
-/**
- * Vista mostrada cuando no hay coches registrados actualmente en la base de datos.
- */
 @Composable
 fun EmptyParkedCarsView(
     modifier: Modifier = Modifier
@@ -639,9 +614,6 @@ fun EmptyParkedCarsView(
     }
 }
 
-/**
- * Diálogo de confirmación para liberar la plaza del vehículo.
- */
 @Composable
 fun DeleteCarConfirmationDialog(
     carName: String,
@@ -688,8 +660,8 @@ private fun MyCarsScreenEmptyPreview() {
 private fun MyCarsScreenWithDataPreview() {
     FindMyCarTheme {
         val sampleCars = listOf(
-            ParkedCarEntity(
-                id = 1,
+            ParkedCar(
+                id = "1",
                 carName = "Mi Seat Ibiza",
                 latitude = 40.416775,
                 longitude = -3.703790,
@@ -697,8 +669,8 @@ private fun MyCarsScreenWithDataPreview() {
                 notes = "Plaza 34B cerca del ascensor azul en la planta -2",
                 timestamp = System.currentTimeMillis() - 45 * 60 * 1000
             ),
-            ParkedCarEntity(
-                id = 2,
+            ParkedCar(
+                id = "2",
                 carName = "Coche de empresa",
                 latitude = 40.418000,
                 longitude = -3.705000,
