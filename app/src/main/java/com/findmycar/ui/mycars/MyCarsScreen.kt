@@ -173,7 +173,7 @@ fun MyCarsContent(
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text(
-            text = "Mis coches aparcados",
+            text = "Mis vehículos aparcados",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -494,7 +494,7 @@ fun ParkedCarCard(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .semantics {
-                            contentDescription = "Cómo llegar al coche ${car.carName}"
+                            contentDescription = "Cómo llegar al vehículo ${car.carName}"
                         },
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -512,7 +512,7 @@ fun ParkedCarCard(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .semantics {
-                            contentDescription = "Liberar plaza del coche ${car.carName}"
+                            contentDescription = "Liberar plaza del vehículo ${car.carName}"
                         },
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -596,7 +596,7 @@ fun EmptyParkedCarsView(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "Sin coches aparcados",
+            text = "Sin vehículos aparcados",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -671,7 +671,7 @@ private fun MyCarsScreenWithDataPreview() {
             ),
             ParkedCar(
                 id = "2",
-                carName = "Coche de empresa",
+                carName = "Vehículo de empresa",
                 latitude = 40.418000,
                 longitude = -3.705000,
                 photoUri = null,
