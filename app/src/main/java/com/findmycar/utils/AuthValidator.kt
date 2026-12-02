@@ -1,6 +1,15 @@
 package com.findmycar.utils
 
 /**
+ * Tipo de identificador detectado automáticamente en el inicio de sesión.
+ */
+enum class LoginIdentifierType {
+    EMPTY,
+    EMAIL,
+    USERNAME
+}
+
+/**
  * Resultado detallado de los requisitos de seguridad de la contraseña para mostrarlos en la UI.
  */
 data class PasswordRequirements(
@@ -26,6 +35,28 @@ object AuthValidator {
 
     fun normalizeUsername(input: String): String =
         input.trim().removePrefix("@").lowercase()
+
+    /**
+     * Detecta si el texto introducido en el login es un correo electrónico o un nombre de usuario.
+     * Un '@' inicial (ej. "@laura_hn") se trata como nombre de usuario; un '@' interior como correo.
+     */
+    fun detectLoginIdentifierType(input: String): LoginIdentifierType {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return LoginIdentifierType.EMPTY
+        return if (trimmed.removePrefix("@").contains("@")) {
+            LoginIdentifierType.EMAIL
+        } else {
+            LoginIdentifierType.USERNAME
+        }
+    }
+
+    fun getLoginIdentifierError(input: String): String? {
+        return when (detectLoginIdentifierType(input)) {
+            LoginIdentifierType.EMPTY -> "Introduce tu correo electrónico o nombre de usuario"
+            LoginIdentifierType.EMAIL -> getEmailError(input)
+            LoginIdentifierType.USERNAME -> getUsernameError(input)
+        }
+    }
 
     fun getNameError(name: String): String? {
         val trimmed = name.trim()

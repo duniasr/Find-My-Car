@@ -14,10 +14,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -48,6 +50,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.findmycar.utils.AuthValidator
+import com.findmycar.utils.LoginIdentifierType
 import com.findmycar.utils.PasswordRequirements
 
 @Composable
@@ -96,6 +100,37 @@ internal fun SectionLabel(text: String) {
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
+internal fun LoginIdentifierField(
+    value: String,
+    detectedType: LoginIdentifierType,
+    errorText: String?,
+    onValueChange: (String) -> Unit,
+    imeAction: ImeAction
+) {
+    val leadingIcon = when (detectedType) {
+        LoginIdentifierType.EMAIL -> Icons.Default.Email
+        LoginIdentifierType.USERNAME -> Icons.Default.AlternateEmail
+        LoginIdentifierType.EMPTY -> Icons.Default.Person
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text("Correo electrónico o nombre de usuario") },
+        placeholder = { Text("johndoe@correo.com o @john_doe") },
+        leadingIcon = { Icon(imageVector = leadingIcon, contentDescription = null) },
+        isError = errorText != null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Email,
+            autoCorrectEnabled = false,
+            imeAction = imeAction
+        ),
+        modifier = Modifier.fillMaxWidth()
     )
 }
 

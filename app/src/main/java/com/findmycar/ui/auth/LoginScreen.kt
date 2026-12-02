@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun LoginScreen(
     uiState: AuthUiState,
-    onEmailChange: (String) -> Unit,
+    onLoginIdentifierChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSubmitLogin: () -> Unit,
     onGoogleSignIn: () -> Unit,
@@ -78,12 +78,13 @@ internal fun LoginScreen(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                SectionLabel(text = "Correo electrónico")
+                SectionLabel(text = "Identificación")
 
-                EmailField(
-                    value = uiState.email,
-                    errorText = uiState.emailError,
-                    onValueChange = onEmailChange,
+                LoginIdentifierField(
+                    value = uiState.loginIdentifier,
+                    detectedType = uiState.detectedLoginType,
+                    errorText = uiState.loginIdentifierError,
+                    onValueChange = onLoginIdentifierChange,
                     imeAction = ImeAction.Next
                 )
 

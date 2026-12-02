@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.findmycar.utils.GoogleSignInHelper
 import com.findmycar.utils.GoogleSignInHelper.findActivity
 import com.findmycar.utils.GoogleSignInOutcome
+import com.findmycar.utils.LoginIdentifierType
 import kotlinx.coroutines.launch
 
 @Composable
@@ -105,7 +106,7 @@ fun AuthScreen(
                     if (uiState.mode == AuthMode.LOGIN) {
                         LoginScreen(
                             uiState = uiState,
-                            onEmailChange = viewModel::updateEmail,
+                            onLoginIdentifierChange = viewModel::updateLoginIdentifier,
                             onPasswordChange = viewModel::updatePassword,
                             onSubmitLogin = viewModel::submitLogin,
                             onGoogleSignIn = onLaunchGoogleSignIn,
@@ -131,8 +132,13 @@ fun AuthScreen(
     }
 
     if (showForgotPasswordDialog) {
+        val initialEmail = if (uiState.detectedLoginType == LoginIdentifierType.EMAIL) {
+            uiState.loginIdentifier
+        } else {
+            uiState.email
+        }
         ForgotPasswordDialog(
-            initialEmail = uiState.email,
+            initialEmail = initialEmail,
             onSendLink = { emailInput ->
                 showForgotPasswordDialog = false
                 viewModel.sendPasswordReset(emailInput)

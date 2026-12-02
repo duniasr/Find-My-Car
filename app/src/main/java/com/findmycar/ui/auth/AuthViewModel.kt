@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.findmycar.data.model.UserProfile
 import com.findmycar.data.repository.AuthRepository
 import com.findmycar.utils.AuthValidator
+import com.findmycar.utils.LoginIdentifierType
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -121,10 +122,23 @@ class AuthViewModel(
                 nameError = null,
                 usernameError = null,
                 emailError = null,
+                loginIdentifierError = null,
                 passwordError = null,
                 confirmPasswordError = null,
                 errorMessage = null,
                 infoMessage = null
+            )
+        }
+    }
+
+    fun updateLoginIdentifier(value: String) {
+        val detected = AuthValidator.detectLoginIdentifierType(value)
+        _uiState.update {
+            it.copy(
+                loginIdentifier = value,
+                detectedLoginType = detected,
+                loginIdentifierError = null,
+                errorMessage = null
             )
         }
     }
@@ -202,23 +216,24 @@ class AuthViewModel(
         val state = _uiState.value
         if (state.isLoading) return
 
-        val emailErr = AuthValidator.getEmailError(state.email)
+        val identifierErr = AuthValidator.getLoginIdentifierError(state.loginIdentifier)
         val passwordErr = AuthValidator.getLoginPasswordError(state.password)
 
-        if (emailErr != null || passwordErr != null) {
+        if (identifierErr != null || passwordErr != null) {
             _uiState.update {
                 it.copy(
-                    emailError = emailErr,
+                    loginIdentifierError = identifierErr,
                     passwordError = passwordErr
                 )
             }
             return
         }
 
+        val detectedType = AuthValidator.detectLoginIdentifierType(state.loginIdentifier)
         _uiState.update {
             it.copy(
                 isLoading = true,
-                emailError = null,
+                loginIdentifierError = null,
                 passwordError = null,
                 errorMessage = null,
                 infoMessage = null
@@ -227,7 +242,13 @@ class AuthViewModel(
 
         viewModelScope.launch {
             try {
-                val (user, profile) = repository.loginWithEmail(state.email, state.password)
+                val (user, profile) = when (detectedType) {
+                    LoginIdentifierType.EMAIL -> repository.loginWithEmail(state.loginIdentifier, state.password)
+                    LoginIdentifierType.USERNAME -> repository.loginWithUsername(state.loginIdentifier, state.password)
+                    LoginIdentifierType.EMPTY -> throw IllegalArgumentException(
+                        "Introduce tu correo electrónico o nombre de usuario."
+                    )
+                }
                 resolveAuthenticatedUser(user, profile, user.isEmailVerified)
             } catch (e: Exception) {
                 _uiState.update {

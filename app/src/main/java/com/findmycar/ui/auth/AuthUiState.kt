@@ -1,6 +1,7 @@
 package com.findmycar.ui.auth
 
 import com.findmycar.data.model.UserProfile
+import com.findmycar.utils.LoginIdentifierType
 import com.findmycar.utils.PasswordRequirements
 
 /**
@@ -25,6 +26,9 @@ enum class AuthMode {
 data class AuthUiState(
     val authStatus: AuthStatus = AuthStatus.Loading,
     val mode: AuthMode = AuthMode.LOGIN,
+    val loginIdentifier: String = "",
+    val detectedLoginType: LoginIdentifierType = LoginIdentifierType.EMPTY,
+    val loginIdentifierError: String? = null,
     val email: String = "",
     val password: String = "",
     val confirmPassword: String = "",

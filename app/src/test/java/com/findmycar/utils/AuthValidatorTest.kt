@@ -10,6 +10,18 @@ import org.junit.Test
 class AuthValidatorTest {
 
     @Test
+    fun `detectLoginIdentifierType distinguishes email and username including leading at sign`() {
+        assertEquals(LoginIdentifierType.EMPTY, AuthValidator.detectLoginIdentifierType("  "))
+        assertEquals(LoginIdentifierType.EMAIL, AuthValidator.detectLoginIdentifierType("laura@gmail.com"))
+        assertEquals(LoginIdentifierType.USERNAME, AuthValidator.detectLoginIdentifierType("laura_hn"))
+        assertEquals(LoginIdentifierType.USERNAME, AuthValidator.detectLoginIdentifierType("@laura_hn"))
+        assertNull(AuthValidator.getLoginIdentifierError("laura@gmail.com"))
+        assertNull(AuthValidator.getLoginIdentifierError("@laura_hn"))
+        assertNotNull(AuthValidator.getLoginIdentifierError("ab"))
+        assertNotNull(AuthValidator.getLoginIdentifierError("laura@"))
+    }
+
+    @Test
     fun `valid email passes validation and normalizes lowercase`() {
         assertEquals("laura@gmail.com", AuthValidator.normalizeEmail("  Laura@Gmail.com "))
         assertNull(AuthValidator.getEmailError("laura@gmail.com"))

@@ -62,11 +62,19 @@ class AuthRepository(private val appContext: Context) {
 
     private suspend fun reserveUsername(
         username: String,
-        uid: String
+        uid: String,
+        email: String?
     ) {
         val db = requireFirestore()
         val usernameRef = db.collection(USERNAMES_COLLECTION)
             .document(username)
+
+        val payload = buildMap<String, Any> {
+            put("uid", uid)
+            if (!email.isNullOrBlank()) {
+                put("email", AuthValidator.normalizeEmail(email))
+            }
+        }
 
         db.runTransaction { transaction ->
             val snapshot = transaction.get(usernameRef)
@@ -77,11 +85,26 @@ class AuthRepository(private val appContext: Context) {
                 )
             }
 
-            transaction.set(
-                usernameRef,
-                mapOf("uid" to uid)
-            )
+            transaction.set(usernameRef, payload)
         }.await()
+    }
+
+    private suspend fun syncUsernameEmailIfNeeded(profile: UserProfile) {
+        val username = profile.username
+        val email = profile.email
+        if (username.isBlank() || email.isNullOrBlank()) return
+        val normalizedEmail = AuthValidator.normalizeEmail(email)
+        runCatching {
+            val usernameRef = requireFirestore()
+                .collection(USERNAMES_COLLECTION)
+                .document(username)
+            val snapshot = usernameRef.get().await()
+            if (!snapshot.exists()) {
+                usernameRef.set(mapOf("uid" to profile.uid, "email" to normalizedEmail)).await()
+            } else if (snapshot.getString("email").isNullOrBlank()) {
+                usernameRef.update("email", normalizedEmail).await()
+            }
+        }
     }
 
     suspend fun getUserProfile(uid: String): UserProfile? {
@@ -124,7 +147,7 @@ class AuthRepository(private val appContext: Context) {
             ?: throw IllegalStateException("No se pudo crear la cuenta en Firebase.")
 
         try {
-            reserveUsername(normalizedUsername, user.uid)
+            reserveUsername(normalizedUsername, user.uid, normalizedEmail)
         } catch (e: Exception) {
             runCatching { user.delete().await() }
             throw e
@@ -156,6 +179,9 @@ class AuthRepository(private val appContext: Context) {
 
         user.reload().await()
         val profile = getUserProfile(user.uid)
+        if (profile != null) {
+            syncUsernameEmailIfNeeded(profile)
+        }
         if (user.isEmailVerified && profile != null && !profile.isVerified) {
             val verifiedProfile = profile.copy(isVerified = true)
             saveUserProfile(verifiedProfile)
@@ -163,12 +189,37 @@ class AuthRepository(private val appContext: Context) {
         }
         return user to profile
     }
+
+    suspend fun loginWithUsername(username: String, password: String): Pair<FirebaseUser, UserProfile?> {
+        val normalizedUsername = AuthValidator.normalizeUsername(username)
+        val doc = requireFirestore()
+            .collection(USERNAMES_COLLECTION)
+            .document(normalizedUsername)
+            .get()
+            .await()
+
+        if (!doc.exists()) {
+            throw IllegalArgumentException("No existe ninguna cuenta con el nombre de usuario @$normalizedUsername.")
+        }
+
+        val resolvedEmail = doc.getString("email")
+        if (resolvedEmail.isNullOrBlank()) {
+            throw IllegalStateException(
+                "Inicia sesión una vez con tu correo electrónico para activar el acceso con @$normalizedUsername."
+            )
+        }
+
+        return loginWithEmail(resolvedEmail, password)
+    }
     suspend fun signInWithGoogleIdToken(idToken: String): Pair<FirebaseUser, UserProfile?> {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
         val authResult = requireAuth().signInWithCredential(credential).await()
         val user = authResult.user
             ?: throw IllegalStateException("No se pudo autenticar con Google.")
         val existingProfile = getUserProfile(user.uid)
+        if (existingProfile != null) {
+            syncUsernameEmailIfNeeded(existingProfile)
+        }
         return user to existingProfile
     }
 
@@ -182,6 +233,9 @@ class AuthRepository(private val appContext: Context) {
         val user = authResult.user
             ?: throw IllegalStateException("No se pudo autenticar con Google.")
         val existingProfile = getUserProfile(user.uid)
+        if (existingProfile != null) {
+            syncUsernameEmailIfNeeded(existingProfile)
+        }
         return user to existingProfile
     }
 
@@ -194,9 +248,9 @@ class AuthRepository(private val appContext: Context) {
             ?: throw IllegalStateException("No hay una sesión de Google activa.")
         val normalizedUsername = AuthValidator.normalizeUsername(username)
 
-        reserveUsername(normalizedUsername, user.uid)
-
         val email = user.email
+        reserveUsername(normalizedUsername, user.uid, email)
+
         val hasPasswordProvider = user.providerData.any { it.providerId == EmailAuthProvider.PROVIDER_ID }
         if (!email.isNullOrBlank() && !hasPasswordProvider) {
             val emailCredential = EmailAuthProvider.getCredential(email, password)
@@ -231,6 +285,9 @@ class AuthRepository(private val appContext: Context) {
         user.reload().await()
         val verified = user.isEmailVerified
         val profile = getUserProfile(user.uid)
+        if (profile != null) {
+            syncUsernameEmailIfNeeded(profile)
+        }
         if (verified && profile != null) {
             val updated = if (profile.isVerified) profile else profile.copy(isVerified = true).also {
                 saveUserProfile(it)
