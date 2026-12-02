@@ -16,10 +16,16 @@ class ParkCarRepository(private val dataSource: ParkedCarDataSource) {
         photoUri: String?,
         notes: String,
         parkingMeterDurationMinutes: Int? = null,
-        parkingMeterExpiryTimestamp: Long? = null
+        parkingMeterExpiryTimestamp: Long? = null,
+        vehicleId: String? = null,
+        vehicleAlias: String = "",
+        vehicleType: String = ""
     ): String {
         val parkedCar = ParkedCar(
             carName = carName,
+            vehicleId = vehicleId,
+            vehicleAlias = vehicleAlias.trim(),
+            vehicleType = vehicleType,
             latitude = latitude,
             longitude = longitude,
             photoUri = photoUri,

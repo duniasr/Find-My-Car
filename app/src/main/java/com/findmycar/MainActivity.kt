@@ -229,7 +229,8 @@ private fun AuthenticatedAppScaffold(
                 } else {
                     ParkCarScreen(
                         viewModel = parkCarViewModel,
-                        modifier = Modifier.padding(innerPadding)
+                        modifier = Modifier.padding(innerPadding),
+                        onManageVehiclesClick = { isProfileOpen = true }
                     )
                 }
             }

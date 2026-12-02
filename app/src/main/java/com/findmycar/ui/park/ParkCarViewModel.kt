@@ -3,8 +3,11 @@ package com.findmycar.ui.park
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.findmycar.data.model.Vehicle
 import com.findmycar.data.remote.FirestoreParkedCarDataSource
+import com.findmycar.data.remote.FirestoreVehicleDataSource
 import com.findmycar.data.repository.ParkCarRepository
+import com.findmycar.data.repository.VehicleRepository
 import com.findmycar.utils.LicensePlateValidator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +19,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ParkCarUiState(
+    val savedVehicles: List<Vehicle> = emptyList(),
+    val selectedVehicleId: String? = null,
+    val isOtherVehicleSelected: Boolean = false,
     val carName: String = "",
     val isLicensePlateValid: Boolean = false,
     val licensePlateError: String? = null,
@@ -30,15 +36,31 @@ data class ParkCarUiState(
     val advanceNoticeMinutes: Int = 15,
     val isSaving: Boolean = false,
     val userMessage: String? = null
-)
+) {
+    val selectedVehicle: Vehicle?
+        get() = savedVehicles.firstOrNull { it.id == selectedVehicleId }
 
-class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() {
+    val showManualPlateInput: Boolean
+        get() = savedVehicles.isEmpty() || isOtherVehicleSelected
+
+    val otherRecentPlates: List<String>
+        get() {
+            val savedPlates = savedVehicles.map { LicensePlateValidator.normalize(it.plate) }.toSet()
+            return recentPlates.filterNot { it in savedPlates }
+        }
+}
+
+class ParkCarViewModel(
+    private val repository: ParkCarRepository,
+    private val vehicleRepository: VehicleRepository? = null
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ParkCarUiState())
     val uiState: StateFlow<ParkCarUiState> = _uiState.asStateFlow()
 
     init {
         observeRecentPlates()
+        observeSavedVehicles()
     }
 
     private fun observeRecentPlates() {
@@ -64,6 +86,96 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         }
     }
 
+    private fun observeSavedVehicles() {
+        val repo = vehicleRepository ?: return
+        viewModelScope.launch {
+            repo.getAllVehicles()
+                .retryWhen { _, attempt ->
+                    if (attempt < 5) {
+                        delay(1500L * (attempt + 1))
+                        true
+                    } else {
+                        false
+                    }
+                }
+                .catch { }
+                .collect { vehicles ->
+                    _uiState.update { state ->
+                        val currentSelectedId = state.selectedVehicleId
+                        when {
+                            currentSelectedId != null -> {
+                                val updatedVehicle = vehicles.firstOrNull { it.id == currentSelectedId }
+                                if (updatedVehicle != null) {
+                                    val normalized = LicensePlateValidator.normalize(updatedVehicle.plate)
+                                    state.copy(
+                                        savedVehicles = vehicles,
+                                        carName = normalized,
+                                        isLicensePlateValid = LicensePlateValidator.isValid(normalized),
+                                        licensePlateError = LicensePlateValidator.getValidationError(normalized)
+                                    )
+                                } else {
+                                    state.copy(
+                                        savedVehicles = vehicles,
+                                        selectedVehicleId = null,
+                                        carName = "",
+                                        isLicensePlateValid = false,
+                                        licensePlateError = null
+                                    )
+                                }
+                            }
+
+                            !state.isOtherVehicleSelected && state.carName.isEmpty() && vehicles.size == 1 -> {
+                                val onlyVehicle = vehicles.first()
+                                val normalized = LicensePlateValidator.normalize(onlyVehicle.plate)
+                                state.copy(
+                                    savedVehicles = vehicles,
+                                    selectedVehicleId = onlyVehicle.id,
+                                    isOtherVehicleSelected = false,
+                                    carName = normalized,
+                                    isLicensePlateValid = LicensePlateValidator.isValid(normalized),
+                                    licensePlateError = LicensePlateValidator.getValidationError(normalized)
+                                )
+                            }
+
+                            else -> state.copy(savedVehicles = vehicles)
+                        }
+                    }
+                }
+        }
+    }
+
+    fun selectSavedVehicle(vehicle: Vehicle) {
+        val normalized = LicensePlateValidator.normalize(vehicle.plate)
+        val isValid = LicensePlateValidator.isValid(normalized)
+        val error = if (normalized.isEmpty()) {
+            null
+        } else {
+            LicensePlateValidator.getValidationError(normalized)
+        }
+        _uiState.update {
+            it.copy(
+                selectedVehicleId = vehicle.id,
+                isOtherVehicleSelected = false,
+                carName = normalized,
+                isLicensePlateValid = isValid,
+                licensePlateError = error
+            )
+        }
+    }
+
+    fun selectOtherVehicle() {
+        _uiState.update { state ->
+            val cameFromSavedVehicle = state.selectedVehicleId != null
+            state.copy(
+                selectedVehicleId = null,
+                isOtherVehicleSelected = true,
+                carName = if (cameFromSavedVehicle) "" else state.carName,
+                isLicensePlateValid = if (cameFromSavedVehicle) false else state.isLicensePlateValid,
+                licensePlateError = if (cameFromSavedVehicle) null else state.licensePlateError
+            )
+        }
+    }
+
     fun updateCarName(name: String) {
         val normalized = LicensePlateValidator.normalize(name)
         val isValid = LicensePlateValidator.isValid(normalized)
@@ -74,6 +186,8 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
         }
         _uiState.update {
             it.copy(
+                selectedVehicleId = null,
+                isOtherVehicleSelected = if (it.savedVehicles.isNotEmpty()) true else it.isOtherVehicleSelected,
                 carName = normalized,
                 isLicensePlateValid = isValid,
                 licensePlateError = error
@@ -140,6 +254,11 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
                 }
 
                 val normalizedName = LicensePlateValidator.normalize(currentState.carName)
+                val selectedVehicle = currentState.selectedVehicle
+                val displayName = selectedVehicle?.alias
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { "$it ($normalizedName)" }
+                    ?: normalizedName
 
                 val spotId = repository.saveParkedCar(
                     carName = normalizedName,
@@ -148,13 +267,16 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
                     photoUri = currentState.photoUri,
                     notes = currentState.notes,
                     parkingMeterDurationMinutes = if (currentState.hasParkingMeter) currentState.parkingDurationMinutes else null,
-                    parkingMeterExpiryTimestamp = expiryTimestamp
+                    parkingMeterExpiryTimestamp = expiryTimestamp,
+                    vehicleId = selectedVehicle?.id,
+                    vehicleAlias = selectedVehicle?.alias.orEmpty(),
+                    vehicleType = selectedVehicle?.type.orEmpty()
                 )
 
                 if (currentState.hasParkingMeter) {
                     onCarSaved?.invoke(
                         spotId,
-                        normalizedName,
+                        displayName,
                         expiryTimestamp,
                         currentState.advanceNoticeMinutes
                     )
@@ -164,6 +286,8 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
                     it.copy(
                         isSaving = false,
                         userMessage = "¡Aparcamiento registrado con éxito!",
+                        selectedVehicleId = null,
+                        isOtherVehicleSelected = false,
                         carName = "",
                         isLicensePlateValid = false,
                         licensePlateError = null,
@@ -198,7 +322,8 @@ class ParkCarViewModel(private val repository: ParkCarRepository) : ViewModel() 
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val repository = ParkCarRepository(FirestoreParkedCarDataSource(userId))
-                return ParkCarViewModel(repository) as T
+                val vehicleRepository = VehicleRepository(FirestoreVehicleDataSource(userId))
+                return ParkCarViewModel(repository, vehicleRepository) as T
             }
         }
     }

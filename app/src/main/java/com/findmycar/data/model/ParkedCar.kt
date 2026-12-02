@@ -1,9 +1,11 @@
 package com.findmycar.data.model
 
-data class
-ParkedCar(
+data class ParkedCar(
     val id: String = "",
     val carName: String = "",
+    val vehicleId: String? = null,
+    val vehicleAlias: String = "",
+    val vehicleType: String = "",
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
     val photoUri: String? = null,
@@ -13,4 +15,10 @@ ParkedCar(
     val parkingMeterExpiryTimestamp: Long? = null
 ) {
     fun alarmRequestCode(): Int = id.hashCode()
+
+    fun displayTitle(): String =
+        if (vehicleAlias.isNotBlank()) "$vehicleAlias ($carName)" else carName
+
+    fun resolvedVehicleType(): VehicleType? =
+        VehicleType.entries.firstOrNull { it.name == vehicleType }
 }

@@ -71,6 +71,7 @@ import coil.compose.AsyncImage
 import com.findmycar.data.model.ParkedCar
 import com.findmycar.ui.components.StatusCardComponent
 import com.findmycar.ui.theme.FindMyCarTheme
+import com.findmycar.ui.vehicles.iconForVehicleType
 import com.findmycar.utils.DateTimeUtils
 import com.findmycar.utils.NavigationUtils
 import com.findmycar.utils.ParkingAlarmScheduler
@@ -115,7 +116,7 @@ fun MyCarsScreen(
                     context = context,
                     latitude = car.latitude,
                     longitude = car.longitude,
-                    label = car.carName
+                    label = car.displayTitle()
                 )
             },
             onDeleteCarClick = { car ->
@@ -124,7 +125,7 @@ fun MyCarsScreen(
             onShareCar = { car ->
                 ShareUtils.shareParkedCarLocation(
                     context = context,
-                    carName = car.carName,
+                    carName = car.displayTitle(),
                     latitude = car.latitude,
                     longitude = car.longitude,
                     notes = car.notes
@@ -133,7 +134,7 @@ fun MyCarsScreen(
             onCopyLink = { car ->
                 val copied = ShareUtils.copyLocationLinkToClipboard(
                     context = context,
-                    carName = car.carName,
+                    carName = car.displayTitle(),
                     latitude = car.latitude,
                     longitude = car.longitude
                 )
@@ -148,7 +149,7 @@ fun MyCarsScreen(
 
     uiState.carToDelete?.let { car ->
         DeleteCarConfirmationDialog(
-            carName = car.carName,
+            carName = car.displayTitle(),
             onConfirm = {
                 ParkingAlarmScheduler.cancelParkingAlarm(context, car.alarmRequestCode())
                 viewModel.onConfirmDeleteCar()
@@ -273,25 +274,40 @@ fun ParkedCarCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val vehicleIcon = car.resolvedVehicleType()
+                    ?.let { iconForVehicleType(it) }
+                    ?: Icons.Default.DirectionsCar
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.DirectionsCar,
+                        imageVector = vehicleIcon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = car.carName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column {
+                        Text(
+                            text = car.carName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (car.vehicleAlias.isNotBlank()) {
+                            Text(
+                                text = car.vehicleAlias,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
 
                 Surface(

@@ -1,7 +1,11 @@
 package com.findmycar.ui.park
 
+import com.findmycar.data.model.Vehicle
+import com.findmycar.data.model.VehicleType
 import com.findmycar.data.remote.FakeParkedCarDataSource
+import com.findmycar.data.remote.FakeVehicleDataSource
 import com.findmycar.data.repository.ParkCarRepository
+import com.findmycar.data.repository.VehicleRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -20,14 +24,18 @@ class ParkCarViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var fakeDataSource: FakeParkedCarDataSource
+    private lateinit var fakeVehicleDataSource: FakeVehicleDataSource
     private lateinit var repository: ParkCarRepository
+    private lateinit var vehicleRepository: VehicleRepository
     private lateinit var viewModel: ParkCarViewModel
 
     @Before
     fun setUp() {
         fakeDataSource = FakeParkedCarDataSource()
+        fakeVehicleDataSource = FakeVehicleDataSource()
         repository = ParkCarRepository(fakeDataSource)
-        viewModel = ParkCarViewModel(repository)
+        vehicleRepository = VehicleRepository(fakeVehicleDataSource)
+        viewModel = ParkCarViewModel(repository, vehicleRepository)
     }
 
     @Test
@@ -189,5 +197,146 @@ class ParkCarViewModelTest {
         viewModel.onUserMessageShown()
 
         assertNull(viewModel.uiState.value.userMessage)
+    }
+
+    @Test
+    fun singleSavedVehicle_isAutoSelectedAndHidesManualInput() = runTest {
+        val id = vehicleRepository.saveVehicle(
+            plate = "1234BCD",
+            alias = "Seat Ibiza",
+            type = VehicleType.CAR,
+            color = "Rojo"
+        )
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.savedVehicles.size)
+        assertEquals(id, state.selectedVehicleId)
+        assertEquals("1234BCD", state.carName)
+        assertTrue(state.isLicensePlateValid)
+        assertFalse(state.showManualPlateInput)
+    }
+
+    @Test
+    fun selectSavedVehicle_andSave_persistsVehicleMetadataAndAliasInAlarmCallback() = runTest {
+        val motoId = vehicleRepository.saveVehicle(
+            plate = "5678FGH",
+            alias = "Yamaha MT-07",
+            type = VehicleType.MOTORCYCLE,
+            color = "Azul"
+        )
+        vehicleRepository.saveVehicle(
+            plate = "1234BCD",
+            alias = "Seat Ibiza",
+            type = VehicleType.CAR,
+            color = "Blanco"
+        )
+
+        val moto = viewModel.uiState.value.savedVehicles.first { it.id == motoId }
+        viewModel.selectSavedVehicle(moto)
+        viewModel.updateLocation(28.1234, -15.4321)
+        viewModel.updateHasParkingMeter(true)
+
+        var callbackCarName = ""
+        viewModel.saveParkedCar { _, name, _, _ ->
+            callbackCarName = name
+        }
+
+        val saved = fakeDataSource.savedCars.first()
+        assertEquals("5678FGH", saved.carName)
+        assertEquals(motoId, saved.vehicleId)
+        assertEquals("Yamaha MT-07", saved.vehicleAlias)
+        assertEquals(VehicleType.MOTORCYCLE.name, saved.vehicleType)
+        assertEquals("Yamaha MT-07 (5678FGH)", callbackCarName)
+    }
+
+    @Test
+    fun selectOtherVehicle_clearsSavedSelectionAndAllowsManualPlate() = runTest {
+        vehicleRepository.saveVehicle(
+            plate = "1234BCD",
+            alias = "Seat Ibiza",
+            type = VehicleType.CAR,
+            color = "Blanco"
+        )
+
+        // El único vehículo se autoselecciona primero
+        assertNotNull(viewModel.uiState.value.selectedVehicleId)
+
+        viewModel.selectOtherVehicle()
+
+        val afterOther = viewModel.uiState.value
+        assertNull(afterOther.selectedVehicleId)
+        assertTrue(afterOther.isOtherVehicleSelected)
+        assertTrue(afterOther.showManualPlateInput)
+        assertEquals("", afterOther.carName)
+        assertFalse(afterOther.isLicensePlateValid)
+
+        viewModel.updateCarName("9876KLM")
+        viewModel.updateLocation(28.1234, -15.4321)
+        viewModel.saveParkedCar()
+
+        val saved = fakeDataSource.savedCars.first()
+        assertEquals("9876KLM", saved.carName)
+        assertNull(saved.vehicleId)
+        assertEquals("", saved.vehicleAlias)
+    }
+
+    @Test
+    fun otherRecentPlates_excludesPlatesAlreadyInSavedVehicles() = runTest {
+        repository.saveParkedCar("1234BCD", 28.1, -15.4, null, "")
+        repository.saveParkedCar("9876KLM", 28.2, -15.5, null, "")
+        vehicleRepository.saveVehicle(
+            plate = "1234BCD",
+            alias = "Mi coche",
+            type = VehicleType.CAR,
+            color = ""
+        )
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("9876KLM"), state.otherRecentPlates)
+    }
+
+    @Test
+    fun deletingSelectedSavedVehicle_clearsSelection() = runTest {
+        val vehicleId = vehicleRepository.saveVehicle(
+            plate = "1234BCD",
+            alias = "Mi turismo",
+            type = VehicleType.CAR,
+            color = "Gris"
+        )
+        assertEquals(vehicleId, viewModel.uiState.value.selectedVehicleId)
+
+        vehicleRepository.deleteVehicle(vehicleId)
+
+        val state = viewModel.uiState.value
+        assertTrue(state.savedVehicles.isEmpty())
+        assertNull(state.selectedVehicleId)
+        assertEquals("", state.carName)
+        assertFalse(state.isLicensePlateValid)
+        assertTrue(state.showManualPlateInput)
+    }
+
+    @Test
+    fun updatingSelectedSavedVehiclePlate_syncsCarName() = runTest {
+        val vehicleId = vehicleRepository.saveVehicle(
+            plate = "1234BCD",
+            alias = "Mi turismo",
+            type = VehicleType.CAR,
+            color = "Gris"
+        )
+
+        fakeVehicleDataSource.saveVehicle(
+            Vehicle(
+                id = vehicleId,
+                plate = "4321FGH",
+                alias = "Mi turismo",
+                type = VehicleType.CAR.name,
+                color = "Gris"
+            )
+        )
+
+        val state = viewModel.uiState.value
+        assertEquals(vehicleId, state.selectedVehicleId)
+        assertEquals("4321FGH", state.carName)
+        assertTrue(state.isLicensePlateValid)
     }
 }
