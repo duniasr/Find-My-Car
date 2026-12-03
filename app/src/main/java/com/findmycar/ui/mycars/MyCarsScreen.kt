@@ -51,13 +51,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -76,9 +75,11 @@ import com.findmycar.utils.DateTimeUtils
 import com.findmycar.utils.NavigationUtils
 import com.findmycar.utils.ParkingAlarmScheduler
 import com.findmycar.utils.ShareUtils
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun MyCarsScreen(
@@ -214,6 +215,18 @@ fun MyCarsContent(
             }
 
             else -> {
+                val hasParkingMeters = uiState.parkedCars.any { it.parkingMeterExpiryTimestamp != null }
+                var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+                LaunchedEffect(hasParkingMeters, uiState.parkedCars) {
+                    currentTimeMillis = System.currentTimeMillis()
+                    if (!hasParkingMeters) return@LaunchedEffect
+                    while (true) {
+                        delay(15_000L.milliseconds)
+                        currentTimeMillis = System.currentTimeMillis()
+                    }
+                }
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -226,6 +239,7 @@ fun MyCarsContent(
                     ) { car ->
                         ParkedCarCard(
                             car = car,
+                            currentTimeMillis = currentTimeMillis,
                             onNavigateClick = { onNavigateToCar(car) },
                             onDeleteClick = { onDeleteCarClick(car) },
                             onShareClick = { onShareCar(car) },
@@ -248,7 +262,8 @@ fun ParkedCarCard(
     onDeleteClick: () -> Unit,
     onShareClick: () -> Unit,
     onCopyLinkClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentTimeMillis: Long = System.currentTimeMillis()
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -427,8 +442,7 @@ fun ParkedCarCard(
 
             if (car.parkingMeterExpiryTimestamp != null) {
                 Spacer(modifier = Modifier.height(12.dp))
-                val now = System.currentTimeMillis()
-                val diffMillis = car.parkingMeterExpiryTimestamp - now
+                val diffMillis = car.parkingMeterExpiryTimestamp - currentTimeMillis
                 val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
                 val expiryTimeStr = timeFormat.format(Date(car.parkingMeterExpiryTimestamp))
 
@@ -465,10 +479,10 @@ fun ParkedCarCard(
                     val remainingMinutes = (diffMillis / (60 * 1000L)).toInt()
                     val remainingHours = remainingMinutes / 60
                     val minsLeft = remainingMinutes % 60
-                    val remainingText = if (remainingHours > 0) {
-                        "${remainingHours}h ${minsLeft}m"
-                    } else {
-                        "$minsLeft min"
+                    val remainingText = when {
+                        remainingHours > 0 -> "${remainingHours}h ${minsLeft}m"
+                        remainingMinutes > 0 -> "$minsLeft min"
+                        else -> "< 1 min"
                     }
 
                     Surface(
