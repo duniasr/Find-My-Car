@@ -56,14 +56,6 @@ import androidx.compose.ui.unit.dp
 import com.findmycar.data.model.Vehicle
 import com.findmycar.data.model.VehicleType
 
-/**
- * Tarjeta a ancho completo para un vehículo guardado.
- * Aplica:
- * - Esquinas redondeadas coherentes (Material Design 3) sin recorte de texto en 2 columnas.
- * - Doble codificación (icono específico + etiqueta de texto + color).
- * - Lectura agrupada ordenada para TalkBack (`mergeDescendants = true`).
- * - Áreas táctiles mínimas de 48×48 dp y respuesta háptica ligera en acciones.
- */
 @Composable
 fun VehicleCard(
     vehicle: Vehicle,

@@ -3,9 +3,6 @@ package com.findmycar.ui.vehicles
 import com.findmycar.data.model.Vehicle
 import com.findmycar.data.model.VehicleType
 
-/**
- * Estado inmutable de la pantalla «Mis vehículos».
- */
 data class VehiclesUiState(
     val isLoading: Boolean = true,
     val vehicles: List<Vehicle> = emptyList(),

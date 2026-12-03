@@ -69,7 +69,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.findmycar.data.model.ParkedCar
-import com.findmycar.ui.components.StatusCardComponent
 import com.findmycar.ui.theme.FindMyCarTheme
 import com.findmycar.ui.vehicles.iconForVehicleType
 import com.findmycar.utils.DateTimeUtils
@@ -183,13 +182,9 @@ fun MyCarsContent(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        val statusMessage = when {
-            uiState.isLoading -> "Actualizando el estado de tus vehículos..."
-            uiState.parkedCars.isEmpty() -> "No tienes ningún vehículo aparcado actualmente."
-            uiState.parkedCars.size == 1 -> "Tienes 1 vehículo aparcado. Puedes consultar su ubicación y navegar hacia él."
-            else -> "Tienes ${uiState.parkedCars.size} vehículos aparcados actualmente."
+        if (uiState.isLoading) {
+            Text("Actualizando el estado de tus vehículos...")
         }
-        StatusCardComponent(message = statusMessage)
 
         Spacer(modifier = Modifier.height(16.dp))
 

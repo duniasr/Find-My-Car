@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 data class ParkCarUiState(
     val savedVehicles: List<Vehicle> = emptyList(),
@@ -68,7 +69,7 @@ class ParkCarViewModel(
             repository.getAllParkedCars()
                 .retryWhen { _, attempt ->
                     if (attempt < 5) {
-                        delay(1500L * (attempt + 1))
+                        delay((1500L * (attempt + 1)).milliseconds)
                         true
                     } else {
                         false
@@ -92,7 +93,7 @@ class ParkCarViewModel(
             repo.getAllVehicles()
                 .retryWhen { _, attempt ->
                     if (attempt < 5) {
-                        delay(1500L * (attempt + 1))
+                        delay((1500L * (attempt + 1)).milliseconds)
                         true
                     } else {
                         false
@@ -170,7 +171,7 @@ class ParkCarViewModel(
                 selectedVehicleId = null,
                 isOtherVehicleSelected = true,
                 carName = if (cameFromSavedVehicle) "" else state.carName,
-                isLicensePlateValid = if (cameFromSavedVehicle) false else state.isLicensePlateValid,
+                isLicensePlateValid = !cameFromSavedVehicle && state.isLicensePlateValid,
                 licensePlateError = if (cameFromSavedVehicle) null else state.licensePlateError
             )
         }
@@ -187,7 +188,7 @@ class ParkCarViewModel(
         _uiState.update {
             it.copy(
                 selectedVehicleId = null,
-                isOtherVehicleSelected = if (it.savedVehicles.isNotEmpty()) true else it.isOtherVehicleSelected,
+                isOtherVehicleSelected = it.savedVehicles.isNotEmpty() || it.isOtherVehicleSelected,
                 carName = normalized,
                 isLicensePlateValid = isValid,
                 licensePlateError = error

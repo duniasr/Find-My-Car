@@ -205,14 +205,9 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.semantics { heading() }
                     )
-
-                    val statusMessage = when {
-                        vehiclesUiState.isLoading -> "Cargando tus vehículos guardados..."
-                        vehiclesUiState.vehicles.isEmpty() -> "Todavía no has añadido ningún vehículo a tu cuenta."
-                        vehiclesUiState.vehicles.size == 1 -> "Tienes 1 vehículo guardado en tu cuenta."
-                        else -> "Tienes ${vehiclesUiState.vehicles.size} vehículos guardados en tu cuenta."
+                    if (vehiclesUiState.isLoading) {
+                        Text("Cargando tus vehículos guardados...")
                     }
-                    StatusCardComponent(message = statusMessage)
                 }
             }
 

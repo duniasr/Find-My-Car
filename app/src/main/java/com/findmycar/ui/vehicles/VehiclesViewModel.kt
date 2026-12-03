@@ -16,10 +16,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * ViewModel para gestionar la lista de vehículos del usuario en Cloud Firestore.
- */
 class VehiclesViewModel(
     private val repository: VehicleRepository
 ) : ViewModel() {
@@ -36,7 +34,7 @@ class VehiclesViewModel(
             repository.getAllVehicles()
                 .retryWhen { _, attempt ->
                     if (attempt < 5) {
-                        delay(1500L * (attempt + 1))
+                        delay((1500L * (attempt + 1)).milliseconds)
                         true
                     } else {
                         false
