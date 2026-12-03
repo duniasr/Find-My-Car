@@ -67,8 +67,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.findmycar.data.model.ParkedCar
+import com.findmycar.ui.components.FullScreenPhotoDialog
+import com.findmycar.ui.components.ParkedCarPhotoThumbnail
 import com.findmycar.ui.theme.FindMyCarTheme
 import com.findmycar.ui.vehicles.iconForVehicleType
 import com.findmycar.utils.DateTimeUtils
@@ -367,17 +368,28 @@ fun ParkedCarCard(
                 )
             }
 
-            if (!car.photoUri.isNullOrBlank()) {
+            if (car.hasPhoto()) {
+                var showFullScreenPhoto by remember { mutableStateOf(false) }
+
                 Spacer(modifier = Modifier.height(12.dp))
-                AsyncImage(
-                    model = car.photoUri,
-                    contentDescription = "Foto de la plaza de aparcamiento para ${car.carName}",
+                ParkedCarPhotoThumbnail(
+                    photoBase64 = car.photoBase64,
+                    photoUri = car.photoUri,
+                    contentDescription = "Foto de la plaza de aparcamiento para ${car.displayTitle()}, pulsa para ampliar",
+                    onClick = { showFullScreenPhoto = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(160.dp)
-                        .clip(RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Crop
                 )
+
+                if (showFullScreenPhoto) {
+                    FullScreenPhotoDialog(
+                        photoBase64 = car.photoBase64,
+                        photoUri = car.photoUri,
+                        title = car.displayTitle(),
+                        onDismiss = { showFullScreenPhoto = false }
+                    )
+                }
             }
 
             if (car.notes.isNotBlank()) {

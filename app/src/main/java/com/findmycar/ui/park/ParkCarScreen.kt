@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Garage
@@ -67,13 +68,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -85,12 +86,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import coil.compose.AsyncImage
 import com.findmycar.data.model.Vehicle
+import com.findmycar.ui.components.FullScreenPhotoDialog
+import com.findmycar.ui.components.ParkedCarPhotoThumbnail
 import com.findmycar.ui.vehicles.iconForVehicleType
 import com.findmycar.utils.ImageUtils
 import com.findmycar.utils.LocationUtils
 import com.findmycar.utils.ParkingAlarmScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -104,8 +109,29 @@ fun ParkCarScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     var tempPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var showFullScreenPhoto by remember { mutableStateOf(false) }
+
+    val processSelectedPhoto: (Uri, Boolean) -> Unit = { uri, deleteTempAfterEncode ->
+        viewModel.setProcessingPhoto(true)
+        coroutineScope.launch {
+            val encoded = withContext(Dispatchers.IO) {
+                ImageUtils.encodeUriToBase64(context, uri).also { result ->
+                    if (result != null && deleteTempAfterEncode) {
+                        ImageUtils.deleteAppTempImage(context, uri)
+                    }
+                }
+            }
+            if (encoded != null) {
+                viewModel.updatePhoto(uri = null, base64 = encoded)
+            } else {
+                viewModel.setProcessingPhoto(false)
+                viewModel.showMessage("No se pudo procesar la foto seleccionada")
+            }
+        }
+    }
 
     val fetchLocation: () -> Unit = {
         viewModel.setFetchingLocation(true)
@@ -124,8 +150,28 @@ fun ParkCarScreen(
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        if (success && tempPhotoUri != null) {
-            viewModel.updatePhotoUri(tempPhotoUri.toString())
+        val capturedUri = tempPhotoUri
+        if (success && capturedUri != null) {
+            processSelectedPhoto(capturedUri, true)
+        } else if (capturedUri != null) {
+            ImageUtils.deleteAppTempImage(context, capturedUri)
+        }
+        tempPhotoUri = null
+    }
+
+    val launchCamera: () -> Unit = {
+        val uri = ImageUtils.createTempImageUri(context)
+        tempPhotoUri = uri
+        cameraLauncher.launch(uri)
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            launchCamera()
+        } else {
+            viewModel.showMessage("Se requiere permiso de cámara para hacer una foto")
         }
     }
 
@@ -280,33 +326,79 @@ fun ParkCarScreen(
             modifier = Modifier.fillMaxWidth(),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
+            val hasPhoto = !uiState.photoBase64.isNullOrBlank() || !uiState.photoUri.isNullOrBlank()
             Column(modifier = Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Foto de la plaza (Opcional)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Foto de la plaza (Opcional)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    if (hasPhoto && !uiState.isProcessingPhoto) {
+                        TextButton(
+                            onClick = { viewModel.clearPhoto() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Quitar",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (uiState.photoUri != null) {
-                    AsyncImage(
-                        model = uiState.photoUri,
-                        contentDescription = "Foto del aparcamiento",
+                if (uiState.isProcessingPhoto) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Optimizando foto...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                } else if (hasPhoto) {
+                    ParkedCarPhotoThumbnail(
+                        photoBase64 = uiState.photoBase64,
+                        photoUri = uiState.photoUri,
+                        contentDescription = "Foto del aparcamiento, pulsa para ampliar",
+                        onClick = { showFullScreenPhoto = true },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
 
                 OutlinedButton(
@@ -316,18 +408,23 @@ fun ParkCarScreen(
                         ) == PackageManager.PERMISSION_GRANTED
 
                         if (hasCameraPermission) {
-                            val uri = ImageUtils.createTempImageUri(context)
-                            tempPhotoUri = uri
-                            cameraLauncher.launch(uri)
+                            launchCamera()
                         } else {
-                            permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    enabled = !uiState.isProcessingPhoto,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null)
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (uiState.photoUri == null) "Tomar foto" else "Cambiar foto")
+                    Text(if (hasPhoto) "Cambiar foto" else "Tomar foto")
                 }
             }
         }
@@ -540,6 +637,15 @@ fun ParkCarScreen(
             }
         }
         }
+    }
+
+    if (showFullScreenPhoto) {
+        FullScreenPhotoDialog(
+            photoBase64 = uiState.photoBase64,
+            photoUri = uiState.photoUri,
+            title = uiState.carName.ifBlank { "Foto de la plaza" },
+            onDismiss = { showFullScreenPhoto = false }
+        )
     }
 }
 

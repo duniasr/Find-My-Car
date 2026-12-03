@@ -4,7 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
 import androidx.core.content.FileProvider
@@ -15,6 +15,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.core.graphics.scale
 
 object ImageUtils {
 
@@ -40,7 +41,7 @@ object ImageUtils {
             imageFile
         )
     }
-    
+
     fun encodeUriToBase64(
         context: Context,
         uri: Uri,
@@ -131,7 +132,7 @@ object ImageUtils {
         val ratio = maxDimension.toFloat() / longest.toFloat()
         val targetWidth = (bitmap.width * ratio).roundToInt().coerceAtLeast(1)
         val targetHeight = (bitmap.height * ratio).roundToInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
+        return bitmap.scale(targetWidth, targetHeight)
     }
 
     private fun compressToBudget(bitmap: Bitmap, maxBytes: Int): ByteArray {
