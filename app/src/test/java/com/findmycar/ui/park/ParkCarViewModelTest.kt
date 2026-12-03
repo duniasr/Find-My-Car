@@ -91,6 +91,31 @@ class ParkCarViewModelTest {
     }
 
     @Test
+    fun updatePhotoAndClearPhoto_managesBase64AndReset() = runTest {
+        val sampleBase64 = "aGVsbG8="
+        viewModel.setProcessingPhoto(true)
+        assertTrue(viewModel.uiState.value.isProcessingPhoto)
+
+        viewModel.updatePhoto(uri = null, base64 = sampleBase64)
+        assertEquals(sampleBase64, viewModel.uiState.value.photoBase64)
+        assertNull(viewModel.uiState.value.photoUri)
+        assertFalse(viewModel.uiState.value.isProcessingPhoto)
+
+        viewModel.clearPhoto()
+        assertNull(viewModel.uiState.value.photoBase64)
+        assertNull(viewModel.uiState.value.photoUri)
+
+        viewModel.updatePhoto(uri = null, base64 = sampleBase64)
+        viewModel.updateCarName("1234BCD")
+        viewModel.updateLocation(28.1234, -15.4321)
+        viewModel.saveParkedCar()
+
+        val saved = fakeDataSource.savedCars.first()
+        assertEquals(sampleBase64, saved.photoBase64)
+        assertNull(viewModel.uiState.value.photoBase64)
+    }
+
+    @Test
     fun updateNotes_updatesNotesInState() {
         viewModel.updateNotes("Planta -1, Plaza 24 cerca de la columna C")
 

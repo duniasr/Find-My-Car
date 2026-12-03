@@ -19,7 +19,8 @@ class ParkCarRepository(private val dataSource: ParkedCarDataSource) {
         parkingMeterExpiryTimestamp: Long? = null,
         vehicleId: String? = null,
         vehicleAlias: String = "",
-        vehicleType: String = ""
+        vehicleType: String = "",
+        photoBase64: String? = null
     ): String {
         val parkedCar = ParkedCar(
             carName = carName,
@@ -29,6 +30,7 @@ class ParkCarRepository(private val dataSource: ParkedCarDataSource) {
             latitude = latitude,
             longitude = longitude,
             photoUri = photoUri,
+            photoBase64 = photoBase64,
             notes = notes,
             timestamp = System.currentTimeMillis(),
             parkingMeterDurationMinutes = parkingMeterDurationMinutes,

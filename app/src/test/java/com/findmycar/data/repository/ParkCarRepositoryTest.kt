@@ -85,4 +85,21 @@ class ParkCarRepositoryTest {
         assertEquals(60, car.parkingMeterDurationMinutes)
         assertEquals(expiry, car.parkingMeterExpiryTimestamp)
     }
+
+    @Test
+    fun saveParkedCar_withPhotoBase64_persistsBase64InDataSource() = runTest {
+        val base64 = "/9j/4AAQSkZJRgABAQEASABIAAD"
+        repository.saveParkedCar(
+            carName = "1234BCD",
+            latitude = 40.4168,
+            longitude = -3.7038,
+            photoUri = null,
+            notes = "Con foto en Firestore",
+            photoBase64 = base64
+        )
+
+        val saved = fakeDataSource.savedCars.first()
+        assertEquals(base64, saved.photoBase64)
+        assertTrue(saved.hasPhoto())
+    }
 }

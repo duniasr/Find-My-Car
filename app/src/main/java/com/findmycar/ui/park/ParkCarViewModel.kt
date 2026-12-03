@@ -31,6 +31,8 @@ data class ParkCarUiState(
     val longitude: Double? = null,
     val isFetchingLocation: Boolean = false,
     val photoUri: String? = null,
+    val photoBase64: String? = null,
+    val isProcessingPhoto: Boolean = false,
     val notes: String = "",
     val hasParkingMeter: Boolean = false,
     val parkingDurationMinutes: Int = 60,
@@ -211,7 +213,31 @@ class ParkCarViewModel(
     }
 
     fun updatePhotoUri(uri: String?) {
-        _uiState.update { it.copy(photoUri = uri) }
+        _uiState.update { it.copy(photoUri = uri, isProcessingPhoto = false) }
+    }
+
+    fun updatePhoto(uri: String?, base64: String?) {
+        _uiState.update {
+            it.copy(
+                photoUri = uri,
+                photoBase64 = base64,
+                isProcessingPhoto = false
+            )
+        }
+    }
+
+    fun setProcessingPhoto(processing: Boolean) {
+        _uiState.update { it.copy(isProcessingPhoto = processing) }
+    }
+
+    fun clearPhoto() {
+        _uiState.update {
+            it.copy(
+                photoUri = null,
+                photoBase64 = null,
+                isProcessingPhoto = false
+            )
+        }
     }
 
     fun updateNotes(notes: String) {
@@ -271,7 +297,8 @@ class ParkCarViewModel(
                     parkingMeterExpiryTimestamp = expiryTimestamp,
                     vehicleId = selectedVehicle?.id,
                     vehicleAlias = selectedVehicle?.alias.orEmpty(),
-                    vehicleType = selectedVehicle?.type.orEmpty()
+                    vehicleType = selectedVehicle?.type.orEmpty(),
+                    photoBase64 = currentState.photoBase64
                 )
 
                 if (currentState.hasParkingMeter) {
@@ -293,6 +320,8 @@ class ParkCarViewModel(
                         isLicensePlateValid = false,
                         licensePlateError = null,
                         photoUri = null,
+                        photoBase64 = null,
+                        isProcessingPhoto = false,
                         notes = "",
                         hasParkingMeter = false,
                         parkingDurationMinutes = 60,
