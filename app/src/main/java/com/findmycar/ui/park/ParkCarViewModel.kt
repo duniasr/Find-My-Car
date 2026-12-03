@@ -19,40 +19,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-data class ParkCarUiState(
-    val savedVehicles: List<Vehicle> = emptyList(),
-    val selectedVehicleId: String? = null,
-    val isOtherVehicleSelected: Boolean = false,
-    val carName: String = "",
-    val isLicensePlateValid: Boolean = false,
-    val licensePlateError: String? = null,
-    val recentPlates: List<String> = emptyList(),
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val isFetchingLocation: Boolean = false,
-    val photoUri: String? = null,
-    val photoBase64: String? = null,
-    val isProcessingPhoto: Boolean = false,
-    val notes: String = "",
-    val hasParkingMeter: Boolean = false,
-    val parkingDurationMinutes: Int = 60,
-    val advanceNoticeMinutes: Int = 15,
-    val isSaving: Boolean = false,
-    val userMessage: String? = null
-) {
-    val selectedVehicle: Vehicle?
-        get() = savedVehicles.firstOrNull { it.id == selectedVehicleId }
-
-    val showManualPlateInput: Boolean
-        get() = savedVehicles.isEmpty() || isOtherVehicleSelected
-
-    val otherRecentPlates: List<String>
-        get() {
-            val savedPlates = savedVehicles.map { LicensePlateValidator.normalize(it.plate) }.toSet()
-            return recentPlates.filterNot { it in savedPlates }
-        }
-}
-
 class ParkCarViewModel(
     private val repository: ParkCarRepository,
     private val vehicleRepository: VehicleRepository? = null

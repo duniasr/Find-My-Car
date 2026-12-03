@@ -7,14 +7,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-data class MapUiState(
-    val searchQuery: String = "",
-    val isLoading: Boolean = false,
-    val userLatitude: Double? = null,
-    val userLongitude: Double? = null,
-    val selectedPoi: ParkingPoi? = null
-)
-
 class MapViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(MapUiState())
@@ -29,11 +21,6 @@ class MapViewModel : ViewModel() {
         }
     }
 
-    /**
-     * Toca o alterna la selección de un parking en el mapa.
-     * Si se toca otro parking, cambia instantáneamente al nuevo.
-     * Si se vuelve a tocar el mismo, se deselecciona.
-     */
     fun toggleOrSelectParkingFromMap(name: String, latitude: Double, longitude: Double) {
         val currentSelected = _uiState.value.selectedPoi
         if (currentSelected != null && currentSelected.latitude == latitude && currentSelected.longitude == longitude) {
